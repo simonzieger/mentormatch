@@ -337,6 +337,6 @@ src/
 | `npm run build` | `dist/MentorMatch.html` – the single file to share |
 | `npm run sample` | demo exports in `sample/` |
 
-**Release:** run `npm test` and `npm run build`, then give colleagues `dist/MentorMatch.html` (team folder, or as a GitHub release asset).
+**Release:** on GitHub, *Releases → Draft a new release*, create a tag like `v1.0.0`, write what changed, *Publish*. The workflow `.github/workflows/release.yml` then runs the tests, builds the app and attaches `MentorMatch.html` to the release (takes about a minute). Colleagues download it from the release page.
 
 The tests cover normalization, scoring, the solver, priorities, all round scenarios (main round, single and batch late registrations, several late rounds, withdrawals on both sides, missing people, email changes, capacity changes, a round without changes), the memory format (also the older German one), broadcasts and the Outlook package.
