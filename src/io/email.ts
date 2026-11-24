@@ -1,0 +1,307 @@
+/**
+ * Email drafts: simple templates, mailto: links and .eml files.
+ *
+ * Two ways to send:
+ *  - mailto: opens one draft in the default mail program (Outlook, new Outlook, Apple Mail, ...)
+ *  - .eml with "X-Unsent: 1": classic Outlook opens the file as an editable,
+ *    unsent message. All drafts come in one ZIP file.
+ * In both cases a human reads the mail and clicks "Send".
+ */
+import { zipSync, strToU8 } from "fflate";
+import { FIELD_PROGRAM } from "../engine/normalize";
+import type { Field, Mentee, Mentor, Pair } from "../engine/types";
+import { shared } from "./format";
+
+export type TemplateKind = "match" | "menteeUnmatched" | "mentorUnmatched" | "partnerWithdrew" | "broadcast";
+
+export interface Template {
+  subject: string;
+  body: string;
+}
+
+export interface ProgramSettings {
+  name: string;
+  email: string;
+}
+
+export interface MailSettings {
+  semester: string;
+  signature: string;
+  programs: Record<Field, ProgramSettings>;
+  /** Put the program address in CC. */
+  ccProgram: boolean;
+  /** Set "From" in .eml files (only works if you may send as this address). */
+  setFrom: boolean;
+  templates: Record<TemplateKind, Template>;
+}
+
+export const DEFAULT_MAIL_SETTINGS: MailSettings = {
+  semester: "winter semester 2026/27",
+  signature: "Your CIT Mentoring Team",
+  programs: {
+    informatics: { name: FIELD_PROGRAM.informatics, email: "minga-mentoring.asa@xcit.tum.de" },
+    mathematics: { name: FIELD_PROGRAM.mathematics, email: "minga-mentoring.asa@xcit.tum.de" },
+    ece: { name: FIELD_PROGRAM.ece, email: "mix-ece.asa@xcit.tum.de" },
+  },
+  ccProgram: true,
+  setFrom: false,
+  templates: {
+    match: {
+      subject: "Your {{program}} match: {{mentorFirstName}} & {{menteeFirstName}}",
+      body: `Dear {{mentorFirstName}}, dear {{menteeFirstName}},
+
+we are happy to introduce you to each other as mentor and mentee in the {{program}} for the {{semester}}!
+
+Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}), {{mentorStudyProgram}}
+Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}), {{menteeStudyProgram}}{{#menteeHomeUniversity}}, coming from {{menteeHomeUniversity}}{{/menteeHomeUniversity}}
+{{#arrivalDate}}Planned arrival in Munich: {{arrivalDate}}
+{{/arrivalDate}}{{#sharedHobbies}}
+You both like: {{sharedHobbies}}{{/sharedHobbies}}{{#sharedLanguages}}
+You can also talk in: {{sharedLanguages}}{{/sharedLanguages}}
+
+{{mentorFirstName}}, please write to {{menteeFirstName}} by email in the next days and introduce yourself.
+{{menteeFirstName}}, please answer and tell your mentor when you will arrive.
+Plan to meet in person soon after the arrival, if your schedules allow it.
+
+We will send you information about our monthly get-togethers by email.
+If you do not get an answer from your match, please contact us at {{programEmail}}.
+
+Have a great semester!
+{{signature}}`,
+    },
+    menteeUnmatched: {
+      subject: "{{program}}: your registration",
+      body: `Dear {{firstName}},
+
+thank you for your registration for the {{program}} in the {{semester}}.
+
+Unfortunately, we could not find a mentor for you for now, because there were more mentees than mentors.
+If more mentors register later, we will contact you again – you do not need to do anything.
+You are still very welcome at our monthly get-togethers – we will send you the dates by email.
+
+If you have questions, please contact us at {{programEmail}}.
+
+Best regards,
+{{signature}}`,
+    },
+    mentorUnmatched: {
+      subject: "{{program}}: your registration as a mentor",
+      body: `Dear {{firstName}},
+
+thank you very much for your registration as a mentor for the {{program}} in the {{semester}}.
+
+For now we have more mentors than mentees, so we could not give you a mentee. We are sorry!
+If more mentees register later, we will contact you again – you do not need to do anything.
+You are still very welcome at our monthly get-togethers.
+
+Best regards,
+{{signature}}`,
+    },
+    broadcast: {
+      subject: "{{program}}: get-together on [DATE]",
+      body: `Dear {{firstName}},
+
+we would like to invite you to our next get-together of the {{program}}!
+
+When: [DATE], [TIME]
+Where: [PLACE]
+
+{{#matched}}It is a great chance to meet your {{partnerRole}} {{partnerNames}} in person.{{/matched}}{{^matched}}Everybody is welcome – it is a great chance to meet other international and local students.{{/matched}}
+
+Please answer this email by [DATE] if you will come.
+
+Best regards,
+{{signature}}`,
+    },
+    partnerWithdrew: {
+      subject: "{{program}}: news about your match",
+      body: `Dear {{firstName}},
+
+unfortunately, your {{partnerRole}} {{partnerFirstName}} {{partnerLastName}} can no longer take part in the {{program}}.
+
+We are sorry about this.
+{{#newMatch}}Good news: we have already found a new match for you. You will get a separate email with the details.{{/newMatch}}{{^newMatch}}If a new match becomes possible, we will contact you again – you do not need to do anything.{{/newMatch}}
+If you have questions, please contact us at {{programEmail}}.
+
+Best regards,
+{{signature}}`,
+    },
+  },
+};
+
+export interface Draft {
+  id: string;
+  kind: TemplateKind;
+  to: string[];
+  cc: string[];
+  from: string;
+  subject: string;
+  body: string;
+  /** Text for the list in the UI. */
+  title: string;
+}
+
+/**
+ * Replaces {{name}} with values. {{#name}}...{{/name}} is shown only if the value is not empty.
+ */
+export function render(template: string, values: Record<string, string>): string {
+  const withSections = template.replace(/\{\{([#^])(\w+)\}\}([\s\S]*?)\{\{\/\2\}\}/g, (_, mode, key, inner) =>
+    (mode === "#") === !!values[key] ? inner : "",
+  );
+  return withSections.replace(/\{\{(\w+)\}\}/g, (_, key) => values[key] ?? "");
+}
+
+export const PLACEHOLDERS: Record<TemplateKind, string[]> = {
+  match: [
+    "mentorFirstName", "mentorLastName", "mentorEmail", "mentorStudyProgram",
+    "menteeFirstName", "menteeLastName", "menteeEmail", "menteeStudyProgram", "menteeHomeUniversity", "menteeNationality",
+    "arrivalDate", "sharedHobbies", "sharedLanguages", "program", "programEmail", "semester", "signature",
+  ],
+  menteeUnmatched: ["firstName", "lastName", "program", "programEmail", "semester", "signature"],
+  mentorUnmatched: ["firstName", "lastName", "program", "programEmail", "semester", "signature"],
+  broadcast: ["firstName", "lastName", "role", "matched", "partnerRole", "partnerNames", "program", "programEmail", "semester", "signature"],
+  partnerWithdrew: ["firstName", "lastName", "newMatch", "partnerRole", "partnerFirstName", "partnerLastName", "program", "programEmail", "semester", "signature"],
+};
+
+export function buildDrafts(
+  s: MailSettings,
+  mentors: Mentor[],
+  mentees: Mentee[],
+  pairs: Pair[],
+  unmatchedMenteeIds: string[],
+  unmatchedMentorIds: string[],
+  lostPartner: { id: string; role: "mentor" | "mentee"; partnerId: string; newMatch?: boolean }[] = [],
+): Draft[] {
+  const mentorById = new Map(mentors.map((m) => [m.id, m]));
+  const menteeById = new Map(mentees.map((m) => [m.id, m]));
+  const program = (f: Field | null) => s.programs[f ?? "informatics"];
+  const common = (f: Field | null) => ({
+    program: program(f).name,
+    programEmail: program(f).email,
+    semester: s.semester,
+    signature: s.signature,
+  });
+  const envelope = (f: Field | null) => ({
+    cc: s.ccProgram && program(f).email ? [program(f).email] : [],
+    from: s.setFrom ? program(f).email : "",
+  });
+
+  const drafts: Draft[] = [];
+  for (const p of pairs) {
+    const mr = mentorById.get(p.mentorId);
+    const me = menteeById.get(p.menteeId);
+    if (!mr || !me) continue;
+    const v = {
+      ...common(me.field),
+      mentorFirstName: mr.firstName, mentorLastName: mr.lastName, mentorEmail: mr.email, mentorStudyProgram: mr.studyProgram,
+      menteeFirstName: me.firstName, menteeLastName: me.lastName, menteeEmail: me.email, menteeStudyProgram: me.studyProgram,
+      menteeHomeUniversity: me.homeUniversity, menteeNationality: me.nationality,
+      arrivalDate: me.arrivalDate ? me.arrivalDate.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "",
+      sharedHobbies: shared(p, "hobby"), sharedLanguages: shared(p, "language"),
+    };
+    drafts.push({
+      id: `match:${p.mentorId}|${p.menteeId}`, kind: "match",
+      to: [mr.email, me.email], ...envelope(me.field),
+      subject: render(s.templates.match.subject, v), body: render(s.templates.match.body, v),
+      title: `${mr.firstName} ${mr.lastName} ↔ ${me.firstName} ${me.lastName}`,
+    });
+  }
+  for (const id of unmatchedMenteeIds) {
+    const m = menteeById.get(id);
+    if (!m) continue;
+    const v = { ...common(m.field), firstName: m.firstName, lastName: m.lastName };
+    const t = s.templates.menteeUnmatched;
+    drafts.push({
+      id: `mentee:${id}`, kind: "menteeUnmatched", to: [m.email], ...envelope(m.field),
+      subject: render(t.subject, v), body: render(t.body, v), title: `${m.firstName} ${m.lastName} (mentee, no match)`,
+    });
+  }
+  for (const id of unmatchedMentorIds) {
+    const m = mentorById.get(id);
+    if (!m) continue;
+    const v = { ...common(m.field), firstName: m.firstName, lastName: m.lastName };
+    const t = s.templates.mentorUnmatched;
+    drafts.push({
+      id: `mentor:${id}`, kind: "mentorUnmatched", to: [m.email], ...envelope(m.field),
+      subject: render(t.subject, v), body: render(t.body, v), title: `${m.firstName} ${m.lastName} (mentor, no match)`,
+    });
+  }
+  for (const l of lostPartner) {
+    const p = l.role === "mentor" ? mentorById.get(l.id) : menteeById.get(l.id);
+    const partner = l.role === "mentor" ? menteeById.get(l.partnerId) : mentorById.get(l.partnerId);
+    if (!p) continue;
+    const v = {
+      ...common(p.field), firstName: p.firstName, lastName: p.lastName,
+      partnerRole: l.role === "mentor" ? "mentee" : "mentor",
+      partnerFirstName: partner?.firstName ?? "", partnerLastName: partner?.lastName ?? "",
+      newMatch: l.newMatch ? "yes" : "",
+    };
+    const t = s.templates.partnerWithdrew;
+    drafts.push({
+      id: `lost:${l.role}:${l.id}`, kind: "partnerWithdrew", to: [p.email], ...envelope(p.field),
+      subject: render(t.subject, v), body: render(t.body, v),
+      title: `${p.firstName} ${p.lastName} (${l.role === "mentor" ? "mentor" : "mentee"}: partner withdrew)`,
+    });
+  }
+  return drafts;
+}
+
+// ---------------------------------------------------------------- mailto
+
+/** Classic Outlook on Windows wants ";" between addresses, most other programs ",". */
+export const defaultSeparator = (): string =>
+  typeof navigator !== "undefined" && /Win/i.test(navigator.userAgent) ? ";" : ",";
+
+export function mailtoUrl(d: Draft, sep = defaultSeparator()): string {
+  const q = [`subject=${encodeURIComponent(d.subject)}`, `body=${encodeURIComponent(d.body.replace(/\r?\n/g, "\r\n"))}`];
+  if (d.cc.length) q.unshift(`cc=${d.cc.map(encodeURIComponent).join(sep)}`);
+  return `mailto:${d.to.map(encodeURIComponent).join(sep)}?${q.join("&")}`;
+}
+
+/** Some Windows mail programs cut mailto links after about 2000 characters. */
+export const MAILTO_SAFE_LENGTH = 2000;
+
+// ---------------------------------------------------------------- .eml
+
+const b64 = (s: string) => {
+  const bytes = strToU8(s);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+};
+const encodeHeader = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
+
+export function toEml(d: Draft): string {
+  const lines = [
+    ...(d.from ? [`From: ${d.from}`] : []),
+    `To: ${d.to.join(", ")}`,
+    ...(d.cc.length ? [`Cc: ${d.cc.join(", ")}`] : []),
+    `Subject: ${encodeHeader(d.subject)}`,
+    "X-Unsent: 1",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: base64",
+    "",
+    (b64(d.body.replace(/\r?\n/g, "\r\n")).match(/.{1,76}/g) ?? []).join("\r\n"),
+    "",
+  ];
+  return lines.join("\r\n");
+}
+
+const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
+
+export function emlZip(drafts: Draft[]): Uint8Array {
+  const files: Record<string, Uint8Array> = {};
+  const folder: Record<TemplateKind, string> = {
+    match: "1 Matches",
+    menteeUnmatched: "2 Mentees without match",
+    mentorUnmatched: "3 Mentors without match",
+    partnerWithdrew: "4 Partner withdrew",
+    broadcast: "Broadcast",
+  };
+  drafts.forEach((d, i) => {
+    const name = `${folder[d.kind]}/${String(i + 1).padStart(3, "0")} ${safeName(d.title.replace("↔", "-"))}.eml`;
+    files[name] = strToU8(toEml(d));
+  });
+  return zipSync(files, { level: 6 });
+}

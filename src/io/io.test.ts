@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import * as XLSX from "xlsx-js-style";
+import { match, resolveConfig } from "../engine";
+import { autoMap, detectRole } from "./columns";
+import { DEFAULT_MAIL_SETTINGS, buildDrafts, emlZip, mailtoUrl, render, toEml } from "./email";
+import { buildWorkbook, workbookBytes } from "./exporter";
+import { guessRoundStart, readSheet, toPeople } from "./importer";
+import { matchRound, nextState, planMails, readState } from "./rounds";
+import { MENTEE_HEADERS, MENTOR_HEADERS, makeSample } from "./sample";
+
+function toBuffer(rows: unknown[][]): ArrayBuffer {
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows, { cellDates: true }), "S");
+  const u8 = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  return u8;
+}
+
+describe("columns", () => {
+  it("maps every column of the Confluence export", () => {
+    const mentee = autoMap(MENTEE_HEADERS, "mentee");
+    expect(MENTEE_HEADERS[mentee.gender]).toBe("Gender *");
+    expect(MENTEE_HEADERS[mentee.wantsSameGender]).toMatch(/mentor of your gender/);
+    expect(MENTEE_HEADERS[mentee.homeCountry]).toBe("Country of home university *");
+    expect(Object.keys(mentee)).toHaveLength(MENTEE_HEADERS.length);
+    const mentor = autoMap(MENTOR_HEADERS, "mentor");
+    expect(MENTOR_HEADERS[mentor.capacity]).toMatch(/number of mentees/);
+    expect(MENTOR_HEADERS[mentor.preferredCountry]).toBe("Preferred mentee country");
+    expect(Object.keys(mentor)).toHaveLength(MENTOR_HEADERS.length);
+  });
+  it("detects the role", () => {
+    expect(detectRole(MENTEE_HEADERS)).toBe("mentee");
+    expect(detectRole(MENTOR_HEADERS)).toBe("mentor");
+  });
+  it("maps internal ConfiForms field names", () => {
+    const m = autoMap(["firstname", "familyname", "email", "hobby1", "lang1", "subjectarea", "arrivaldate"], "mentee");
+    expect(Object.keys(m).sort()).toEqual(["arrivalDate", "email", "firstName", "hobby1", "language1", "lastName", "subjectArea"]);
+  });
+});
+
+describe("import -> match -> export", () => {
+  const sample = makeSample();
+  const mentorSheet = readSheet("mentors.xlsx", toBuffer(sample.mentors));
+  const menteeSheet = readSheet("mentees.xlsx", toBuffer(sample.mentees));
+
+  it("filters the old round and duplicates", () => {
+    const all = toPeople(menteeSheet, "mentee", null);
+    const since = guessRoundStart(all.allDates);
+    expect(since?.getMonth()).toBeGreaterThanOrEqual(4); // May or later
+    const current = toPeople(menteeSheet, "mentee", since);
+    expect(current.filteredByDate).toBe(18);
+    expect(current.duplicates).toBe(1);
+    expect(current.people).toHaveLength(62);
+    expect(current.people.every((p) => p.field)).toBe(true);
+  });
+
+  it("runs the whole pipeline", () => {
+    const sinceMentor = guessRoundStart(toPeople(mentorSheet, "mentor", null).allDates);
+    const sinceMentee = guessRoundStart(toPeople(menteeSheet, "mentee", null).allDates);
+    const mentors = toPeople(mentorSheet, "mentor", sinceMentor).people;
+    const mentees = toPeople(menteeSheet, "mentee", sinceMentee).people;
+    expect(mentors).toHaveLength(46);
+    const result = match({ mentors, mentees });
+    expect(result.pairs.length).toBeGreaterThan(40);
+    const rm = matchRound(null, mentors, mentees, resolveConfig());
+    const plan = planMails(null, rm.ctx, rm.pairs, rm.activeMentors, rm.activeMentees);
+    const state = nextState(null, rm.ctx, mentors, mentees, rm.pairs, plan, sinceMentee);
+    const wb = buildWorkbook({ mentors, mentees, ...result, config: resolveConfig(), since: sinceMentee, state, firstRound: rm.ctx.firstRound });
+    const bytes = workbookBytes(wb);
+    const back = XLSX.read(bytes, { type: "array" });
+    expect(back.SheetNames).toEqual(["Matches", "Mentees without match", "Mentors", "Status", "Rounds", "Settings"]);
+    expect(readState(bytes.buffer as ArrayBuffer)?.people.size).toBe(mentors.length + mentees.length);
+
+    const drafts = buildDrafts(DEFAULT_MAIL_SETTINGS, mentors, mentees, result.pairs,
+      result.unmatchedMentees.map((u) => u.id), result.unmatchedMentorIds);
+    expect(drafts.length).toBe(result.pairs.length + result.unmatchedMentees.length + result.unmatchedMentorIds.length);
+    expect(drafts[0].body).not.toContain("{{");
+    expect(mailtoUrl(drafts[0], ";")).toMatch(/^mailto:[^?]+%40example\.org;/);
+    expect(toEml(drafts[0])).toContain("X-Unsent: 1");
+    expect(emlZip(drafts).length).toBeGreaterThan(1000);
+  });
+});
+
+describe("render", () => {
+  it("replaces values and hides empty sections", () => {
+    expect(render("Hi {{a}}{{#b}}, b={{b}}{{/b}}!", { a: "X", b: "" })).toBe("Hi X!");
+    expect(render("Hi {{a}}{{#b}}, b={{b}}{{/b}}!", { a: "X", b: "Y" })).toBe("Hi X, b=Y!");
+    expect(render("{{#b}}yes{{/b}}{{^b}}no{{/b}}", { b: "" })).toBe("no");
+    expect(render("{{#b}}yes{{/b}}{{^b}}no{{/b}}", { b: "1" })).toBe("yes");
+  });
+});
+
+describe("real BayernCollab CSV export", () => {
+  const MENTOR_CSV = `"ID,Created By,Owned By,Created timestamp,Date created,Record Id,Timestamp,First name(s),""""""Family name (last name, surname)"""""",Gender,Birth date,Nationality,Email,Student status at TUM,Student status at TUM,Language 1,Language 2,Language 3,German skills,Hobby 1,Hobby 2,Hobby 3,Mentoring capacities,Availability,Gender match,German speaking mentor preference,Preferred mentee country,Additional information,mentors2018confirmation,Commitment"`;
+  const MENTEE_CSV = `"ID,Created By,Owned By,Created timestamp,Date created,Record Id,First name(s),""""""Family name (last name, surname)"""""",Gender,Birth date,Nationality,Email,Country of home university,Home university,Hobby 1,Hobby 2,Hobby 3,Student status at TUM,Student status at TUM,Language 1,Language 2,Language 3,German speaking mentor preference,Availability,Gender match,Additional information,mentees2018confirmation"`;
+  const enc = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer;
+
+  it("reads the wrapped header line and maps all needed columns", () => {
+    const mentor = readSheet("export.csv", enc(MENTOR_CSV));
+    expect(mentor.role).toBe("mentor");
+    expect(mentor.headers).toHaveLength(30);
+    expect(mentor.headers[8]).toBe("Family name (last name, surname)");
+    const m = mentor.mapping;
+    for (const k of ["firstName", "lastName", "email", "gender", "capacity", "availableFrom", "germanSkills", "preferredCountry", "registeredAt", "hobby1", "language1", "studyProgram", "subjectArea"])
+      expect(m[k], k).toBeTypeOf("number");
+    const mentee = readSheet("export.csv", enc(MENTEE_CSV));
+    expect(mentee.role).toBe("mentee");
+    for (const k of ["arrivalDate", "wantsSameGender", "wantsGermanSpeaker", "homeCountry", "homeUniversity", "studyProgram", "subjectArea"])
+      expect(mentee.mapping[k], k).toBeTypeOf("number");
+    expect(mentee.headers[mentee.mapping.arrivalDate]).toBe("Availability");
+  });
+
+  it("tells the two 'Student status at TUM' columns apart by their values", () => {
+    const csv = [
+      "First name(s),Family name,Email,Student status at TUM,Student status at TUM,Home university,Availability",
+      "Ana,Silva,ana@example.org,Mathematics,MSc Mathematics in Data Science,USP,2026-09-20",
+      "Wei,Li,wei@example.org,Informatics (Computer Science),Exchange studies at TUM CIT Informatics,Tsinghua,2026-10-01",
+    ].join("\r\n");
+    const s = readSheet("x.csv", enc(csv));
+    expect(s.mapping.subjectArea).toBe(3);
+    expect(s.mapping.studyProgram).toBe(4);
+    const people = toPeople(s, "mentee", null).people;
+    expect(people.map((p) => [p.field, p.level])).toEqual([["mathematics", "msc"], ["informatics", "exchange"]]);
+  });
+
+  it("reads semicolon CSV from German Excel", () => {
+    const s = readSheet("x.csv", enc("Vorname;Nachname;Email;Hobby 1\nAnna;Huber;a@example.org;dancing"));
+    expect(s.headers).toEqual(["Vorname", "Nachname", "Email", "Hobby 1"]);
+    expect(s.rows[0][3]).toBe("dancing");
+  });
+});
+
+describe("BayernCollab export format (invented rows, real column layout)", () => {
+  const load = (name: string) => {
+    const b = readFileSync(new URL(`./fixtures/${name}`, import.meta.url));
+    return readSheet(name, b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+  };
+  const mentorSheet = load("bayerncollab-mentors.csv");
+  const menteeSheet = load("bayerncollab-mentees.csv");
+
+  it("reads mentors: German dates, epoch dates, capacity, comment prefix", () => {
+    expect(mentorSheet.role).toBe("mentor");
+    const [a, b] = toPeople(mentorSheet, "mentor", null).people;
+    expect(a).toMatchObject({ email: "mentor1@example.org", field: "informatics", level: "bsc", capacity: 3, germanSkills: true });
+    expect(a.birthDate?.toDateString()).toBe(new Date(1998, 9, 23).toDateString());
+    expect(a.availableFrom?.toDateString()).toBe(new Date(2018, 3, 12).toDateString());
+    expect(a.registeredAt?.getFullYear()).toBe(2017);
+    expect(a.languages[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(a.hobbies).toEqual(["dancing", "photography", "board games / chess / card games"]);
+    expect(b).toMatchObject({ preferredCountry: "Chile", capacity: 2 });
+    expect(b.comments).toMatch(/^Happy to help/);
+  });
+
+  it("reads mentees: broken 'März' encoding, wishes, and asks for the unknown field code", () => {
+    expect(menteeSheet.role).toBe("mentee");
+    const r = toPeople(menteeSheet, "mentee", null);
+    const [a] = r.people;
+    expect(a.arrivalDate?.toDateString()).toBe(new Date(2018, 2, 28).toDateString());
+    expect(a).toMatchObject({ homeCountry: "Brazil", wantsGermanSpeaker: true, wantsSameGender: false, field: null });
+    expect(r.unknownFields).toEqual([{ key: "|1", label: "1", count: 2 }]);
+    const mapped = toPeople(menteeSheet, "mentee", null, { "|1": "informatics" });
+    expect(mapped.people.every((p) => p.field === "informatics")).toBe(true);
+  });
+
+  it("matches the four people once the field code is mapped", () => {
+    const mentors = toPeople(mentorSheet, "mentor", null).people;
+    const mentees = toPeople(menteeSheet, "mentee", null, { "|1": "informatics" }).people;
+    const r = match({ mentors, mentees });
+    expect(r.pairs).toHaveLength(2);
+    expect(r.stats.mentorsWithSeveral).toBe(0);
+  });
+});

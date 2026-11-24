@@ -1,0 +1,29 @@
+{
+  "name": "mentormatch",
+  "version": "1.0.0",
+  "description": "Matching tool for TUM CIT mentoring programs (MINGA, Buddy, MIX). Runs as a single offline HTML file.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && node scripts/finalize.mjs",
+    "test": "vitest run",
+    "typecheck": "tsc -p .",
+    "sample": "node scripts/make-sample.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "fflate": "^0.8.3",
+    "preact": "^11.2.0",
+    "xlsx-js-style": "^1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^5.1.1"
+  },
+  "type": "module",
+  "private": true
+}

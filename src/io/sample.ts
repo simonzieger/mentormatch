@@ -1,0 +1,173 @@
+/**
+ * Fake demo data in the shape of the Confluence export.
+ * All people are invented; emails use the reserved example.org domain.
+ * Contains an old registration round and duplicates, to show the filters.
+ */
+
+export const HOBBIES = [
+  "adventure sports / rafting / paintball / paragliding", "astronomy", "athletics / gymnastics / calisthenics",
+  "badminton / tennis / table tennis / feather ball / squash / ping pong", "board games / chess / card games",
+  "cinema / movies / series", "classical concerts / jazz / opera", "climbing / bouldering", "comics / anime / manga",
+  "computer / video games", "cooking / baking / food", "dancing", "fitness / gym / bodybuilding / circuit training / crossfit",
+  "football / soccer", "hiking / trekking / backpacking / mountaineering / camping",
+  "learning languages / cultures / intercultural / TalkTUM[i:] Language Café", "listening to music / concerts",
+  "museums / history / art / architecture", "nature / picnics / botanics", "partying / going out / clubbing / nightlife / bars",
+  "photography", "playing an instrument (eg piano, guitar, drums, saxophone, etc) / music / composing music / playing in a band",
+  "reading / poetry", "running, jogging", "skiing / snowboarding / winter sports", "swimming / water sports",
+  "travelling / tourism / sightseeing / city trips", "volleyball / beach volleyball / basketball (facilities at campus Garching)",
+  "yoga, meditation",
+];
+
+const COUNTRIES: [string, string[], string[], string[]][] = [
+  // country, languages, first names, last names
+  ["Spain", ["Spanish", "Catalan"], ["Lucía", "Pablo", "Marta", "Javier"], ["García", "Fernández", "López"]],
+  ["Italy", ["Italian"], ["Giulia", "Marco", "Chiara", "Luca"], ["Rossi", "Bianchi", "Romano"]],
+  ["France", ["French"], ["Camille", "Louis", "Chloé", "Hugo"], ["Martin", "Bernard", "Dubois"]],
+  ["China", ["Chinese"], ["Wei", "Xin", "Yue", "Hao"], ["Wang", "Li", "Zhang"]],
+  ["India", ["Hindi", "Tamil"], ["Aarav", "Priya", "Rohan", "Ananya"], ["Sharma", "Iyer", "Patel"]],
+  ["Brazil", ["Portuguese"], ["Ana", "João", "Beatriz", "Lucas"], ["Silva", "Santos", "Oliveira"]],
+  ["Turkey", ["Turkish"], ["Elif", "Emre", "Zeynep", "Can"], ["Yılmaz", "Kaya", "Demir"]],
+  ["South Korea", ["Korean"], ["Ji-woo", "Min-jun", "Seo-yeon"], ["Kim", "Park", "Lee"]],
+  ["United States of America (USA)", ["English", "Spanish"], ["Emily", "Jacob", "Olivia"], ["Smith", "Johnson", "Brown"]],
+  ["Holland", ["Dutch"], ["Sanne", "Daan", "Lotte"], ["de Vries", "Jansen", "Bakker"]],
+  ["Mexico", ["Spanish"], ["Sofía", "Diego", "Valeria"], ["Hernández", "Martínez", "Ramírez"]],
+  ["Japan", ["Japanese"], ["Yuki", "Haruto", "Aoi"], ["Sato", "Suzuki", "Takahashi"]],
+];
+const GERMAN_FIRST = ["Anna", "Lukas", "Lea", "Jonas", "Marie", "Felix", "Sophie", "Paul", "Laura", "Tim", "Hannah", "Max", "Julia", "Niklas", "Lena", "Simon"];
+const GERMAN_LAST = ["Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker", "Hoffmann", "Schulz", "Huber", "Maier"];
+
+const PROGRAMS = {
+  informatics: ["MSc Informatics", "MSc Data Engineering and Analytics", "MSc Robotics Cognition Intelligence", "BSc Informatics", "MSc Software Engineering"],
+  mathematics: ["MSc Mathematics", "MSc Mathematics in Data Science", "BSc Mathematics", "MSc Mathematical Finance and Actuarial Science"],
+  ece: ["MSc Electrical and Computer Engineering", "BSc Electrical and Computer Engineering", "MSc Microelectronics and Chip Design"],
+};
+const SUBJECT = {
+  informatics: "Informatics (Computer Science)",
+  mathematics: "Mathematics",
+  ece: "Electrical and Computer Engineering",
+};
+const EXCHANGE = {
+  informatics: "Exchange studies at TUM CIT Informatics",
+  mathematics: "Exchange studies at TUM CIT Mathematics",
+  ece: "Exchange studies at TUM CIT Electrical and Computer Engineering",
+};
+const UNIS: Record<string, string[]> = {
+  Spain: ["Universidad Politécnica de Madrid", "Universitat Politècnica de Catalunya"],
+  Italy: ["Politecnico di Milano", "Sapienza Università di Roma"],
+  France: ["École Polytechnique", "Université Paris-Saclay"],
+  China: ["Tsinghua University", "Zhejiang University"],
+  India: ["IIT Bombay", "IIT Madras"],
+  Brazil: ["Universidade de São Paulo"],
+  Turkey: ["Middle East Technical University"],
+  "South Korea": ["KAIST", "Seoul National University"],
+  "United States of America (USA)": ["Georgia Institute of Technology"],
+  Holland: ["TU Delft"],
+  Mexico: ["Tecnológico de Monterrey"],
+  Japan: ["University of Tokyo"],
+};
+
+type FieldKey = keyof typeof PROGRAMS;
+
+/** Small deterministic random generator, so the demo is the same every time. */
+function rng(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+export const MENTOR_HEADERS = [
+  "Created", "First Name(s) *", "Family Name *", "Gender *", "Birth date *", "Email *", "Nationality *",
+  "TUM study program *", "Subject area Affiliation*", "German skills *", "Language 1", "Language 2", "Language 3",
+  "Preferred mentee country", "Hobby 1 *", "Hobby 2", "Hobby 3",
+  "Your capacities of mentoring support - number of mentees *", "Availability *", "Additional comments",
+];
+export const MENTEE_HEADERS = [
+  "Created", "First Name(s) *", "Family Name *", "Gender *", "Birth date *", "Email *", "Nationality *",
+  "Country of home university *", "Home university *", "TUM Study Program *", "Subject area affiliation*",
+  "Language 1", "Language 2", "Language 3", "Would you prefer a German-speaking mentor? *",
+  "Hobby 1 *", "Hobby 2", "Hobby 3", "Arrival date *", "Would you prefer a mentor of your gender? *", "Additional information",
+];
+
+export function makeSample(): { mentors: unknown[][]; mentees: unknown[][] } {
+  const r = rng(42);
+  const pick = <T,>(a: T[]): T => a[Math.floor(r() * a.length)];
+  const pickN = <T,>(a: T[], n: number): T[] => {
+    const copy = [...a];
+    const out: T[] = [];
+    while (out.length < n && copy.length) out.push(copy.splice(Math.floor(r() * copy.length), 1)[0]);
+    return out;
+  };
+  const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 9 + Math.floor(r() * 10), Math.floor(r() * 60));
+  const gender = () => (r() < 0.48 ? "female" : r() < 0.96 ? "male" : "inter / diverse");
+  const used = new Set<string>();
+  const email = (f: string, l: string) => {
+    let e = `${f}.${l}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z.]/g, "");
+    while (used.has(e)) e += Math.floor(r() * 10);
+    used.add(e);
+    return `${e}@example.org`;
+  };
+  const fieldOf = (i: number, split: [number, number]): FieldKey =>
+    i % 10 < split[0] ? "informatics" : i % 10 < split[1] ? "mathematics" : "ece";
+
+  const mentors: unknown[][] = [MENTOR_HEADERS];
+  const addMentor = (i: number, created: Date) => {
+    const f = fieldOf(i, [6, 8]);
+    const intl = r() < 0.25 ? pick(COUNTRIES) : null;
+    const first = intl ? pick(intl[2]) : pick(GERMAN_FIRST);
+    const last = intl ? pick(intl[3]) : pick(GERMAN_LAST);
+    const langs = intl ? [...intl[1]] : r() < 0.6 ? pickN(["Spanish", "Französisch", "italiano", "English", "Chinese", "Portuguese"], 1 + Math.floor(r() * 2)) : [];
+    const hob = pickN(HOBBIES, 1 + Math.floor(r() * 3));
+    mentors.push([
+      created, first, last, gender(),
+      `${String(1 + Math.floor(r() * 28)).padStart(2, "0")}.${String(1 + Math.floor(r() * 12)).padStart(2, "0")}.${1997 + Math.floor(r() * 7)}`,
+      email(first, last), intl ? intl[0] : "Germany", pick(PROGRAMS[f]), SUBJECT[f], intl && r() < 0.5 ? "no" : "yes",
+      langs[0] ?? "", langs[1] ?? "", langs[2] ?? "",
+      r() < 0.3 ? pick(COUNTRIES)[0] : "",
+      hob[0], hob[1] ?? "", hob[2] ?? "",
+      r() < 0.55 ? 1 : r() < 0.8 ? 2 : 3,
+      day(2026, r() < 0.7 ? 9 : 10, 1 + Math.floor(r() * 28)),
+      r() < 0.1 ? "Happy to help with apartment hunting!" : "",
+    ]);
+  };
+
+  const mentees: unknown[][] = [MENTEE_HEADERS];
+  const addMentee = (i: number, created: Date) => {
+    const f = fieldOf(i, [6, 8]);
+    const c = pick(COUNTRIES);
+    const first = pick(c[2]);
+    const last = pick(c[3]);
+    const g = gender();
+    const langs = [...c[1], ...(r() < 0.3 ? ["Deutsch"] : [])];
+    const hob = pickN(HOBBIES, 1 + Math.floor(r() * 3));
+    mentees.push([
+      created, first, last, g,
+      new Date(1998 + Math.floor(r() * 6), Math.floor(r() * 12), 1 + Math.floor(r() * 28)),
+      email(first, last), c[0], c[0], pick(UNIS[c[0]] ?? ["University"]),
+      r() < 0.35 ? EXCHANGE[f] : pick(PROGRAMS[f]), SUBJECT[f],
+      langs[0] ?? "", langs[1] ?? "", langs[2] ?? "",
+      r() < 0.25 ? "yes" : "no",
+      hob[0], hob[1] ?? "", hob[2] ?? "",
+      day(2026, r() < 0.6 ? 9 : 10, 1 + Math.floor(r() * 28)),
+      r() < 0.2 ? "yes, I prefer a mentor of the same gender" : "no, I am happy with a mentor of any gender",
+      r() < 0.08 ? "I would love to learn some Bavarian!" : "",
+    ]);
+  };
+
+  // Old round (summer semester 2026): must be filtered out by date.
+  for (let i = 0; i < 14; i++) addMentor(i, day(2026, 1 + Math.floor(r() * 2), 1 + Math.floor(r() * 28)));
+  for (let i = 0; i < 18; i++) addMentee(i, day(2026, 1 + Math.floor(r() * 2), 1 + Math.floor(r() * 28)));
+  // Current round (winter semester 2026/27).
+  for (let i = 0; i < 46; i++) addMentor(i * 3 + 1, day(2026, 6 + Math.floor(r() * 3), 1 + Math.floor(r() * 18)));
+  for (let i = 0; i < 62; i++) addMentee(i * 7 + 2, day(2026, 5 + Math.floor(r() * 4), 1 + Math.floor(r() * 18)));
+  // Two people registered twice: the newer row wins.
+  const dup = [...mentees[mentees.length - 3]];
+  dup[0] = day(2026, 8, 17);
+  dup[19] = "no, I am happy with a mentor of any gender";
+  mentees.push(dup);
+  const dupM = [...mentors[mentors.length - 5]];
+  dupM[0] = day(2026, 8, 16);
+  dupM[17] = 2;
+  mentors.push(dupM);
+  return { mentors, mentees };
+}
