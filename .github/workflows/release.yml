@@ -1,9 +1,16 @@
 # When a release is published on GitHub: test, build MentorMatch.html and attach it to the release.
+# If GitHub missed the event (e.g. during an Actions outage), start it by hand:
+# Actions -> "Attach MentorMatch.html to release" -> Run workflow -> enter the tag.
 name: Attach MentorMatch.html to release
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of the existing release, e.g. v1.0.0"
+        required: true
 
 permissions:
   contents: write
@@ -13,6 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -21,6 +30,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - name: Attach the app to the release
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/MentorMatch.html --clobber
+        run: gh release upload "$TAG" dist/MentorMatch.html --clobber
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
