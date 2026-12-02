@@ -4,6 +4,8 @@ import { DEFAULT_WEIGHTS, type Field, type MatchConfig, type Mentee, type Mentor
 import { blockerText, FIELD_NAME, fieldName, fmtDate, fullName, isWarning, reasonText, unmatchedText } from "../io/format";
 import { pairKey } from "../engine/match";
 import { roundLabel, type RoundContext } from "../io/rounds";
+import { menteeOpenReason, mentorOpenReason, type OpenReason } from "../io/openReasons";
+import { PairPanel, type Selection } from "./PairPanel";
 import { cls } from "./util";
 
 interface Props {
@@ -14,6 +16,7 @@ interface Props {
   config: MatchConfig;
   onConfig: (c: MatchConfig) => void;
   onAssign: (menteeId: string, mentorId: string) => void;
+  onSetMentee: (mentorId: string, newMenteeId: string, replaceMenteeId: string | null) => void;
   onUnassign: (menteeId: string) => void;
   onToggleLock: (menteeId: string) => void;
   onReoptimize: () => void;
@@ -44,6 +47,7 @@ const WEIGHT_LABELS: [keyof Weights, string, string][] = [
 export function MatchStep(p: Props) {
   const [filter, setFilter] = useState<Field | "all">("all");
   const [query, setQuery] = useState("");
+  const [selection, setSelection] = useState<Selection | null>(null);
   const late = p.ctx.roundIndex > 0;
   const [onlyNew, setOnlyNew] = useState(late);
   const newPairs = p.pairs.filter((x) => !p.fixed.has(pairKey(x.mentorId, x.menteeId))).length;
@@ -64,12 +68,7 @@ export function MatchStep(p: Props) {
   const visible = (fields: (Field | null)[], text: string) =>
     (filter === "all" || fields.includes(filter)) && (!q || text.toLowerCase().includes(q));
 
-  const unmatchedReason = (m: Mentee) => {
-    const free = candidatesFor(m, p.mentors, p.config).some(
-      (c) => c.score.compatible && !p.forbidden.has(`${c.mentor.id}|${m.id}`),
-    );
-    return unmatchedText(free ? "allMentorsFull" : "noCompatibleMentor");
-  };
+
 
   const setW = (k: keyof Weights, v: number) => p.onConfig({ ...p.config, weights: { ...p.config.weights, [k]: v } });
   const locked = p.pairs.filter((x) => x.locked).length;
@@ -179,7 +178,7 @@ export function MatchStep(p: Props) {
             <th>Mentee</th>
             <th class="num">Score</th>
             <th>Why</th>
-            <th />
+            <th class="acts-h">Click a row to edit</th>
           </tr>
         </thead>
         <tbody>
@@ -192,7 +191,7 @@ export function MatchStep(p: Props) {
             if (onlyNew && isFixed) return null;
             const over = (load.get(mr.id) ?? 0) > capacityOf(mr, p.config);
             return (
-              <tr class={cls(pair.locked && "locked", isFixed && "fixed")} key={pair.menteeId}>
+              <tr class={cls("clickable", pair.locked && "locked", isFixed && "fixed")} key={pair.menteeId} onClick={() => setSelection({ kind: "pair", menteeId: me.id })}>
                 <td>
                   <PersonCell person={mr} round={p.ctx.firstRound[mr.id]} extra={`${load.get(mr.id)}/${mr.capacity} mentees`} warn={over ? "over capacity" : ""} />
                 </td>
@@ -211,23 +210,17 @@ export function MatchStep(p: Props) {
                   ))}
                   {!pair.reasons.length && !pair.blocker && <span class="muted small">nothing in common</span>}
                 </td>
-                <td class="acts">
+                <td class="acts" onClick={(e) => e.stopPropagation()}>
                   {isFixed ? (
-                    <span class="since" title="Pair from an earlier round. It changes only through a withdrawal.">
+                    <span class="since" title="Pair from an earlier round. It changes only if somebody leaves the program.">
                       since {roundLabel(p.ctx.fixedPairs.find((f) => f.mentorEmail === mr.id && f.menteeEmail === me.id)?.since ?? 0)}
                     </span>
                   ) : (
-                    <>
-                      <MentorPicker mentee={me} current={mr.id} {...p} load={load} />
-                      <button class={cls("icon", pair.locked && "on")} title={pair.locked ? "Fixed – stays when re-optimizing" : "Fix this pair"} onClick={() => p.onToggleLock(me.id)}>
-                        📌
-                      </button>
-                      <button class="icon" title="Release pair (it is not suggested again)" onClick={() => p.onUnassign(me.id)}>
-                        ✕
-                      </button>
-                    </>
+                    <button class={cls("icon pin", pair.locked && "on")} title={pair.locked ? "Pinned – stays when re-optimizing. Click to unpin." : "Pin this pair"} onClick={() => p.onToggleLock(me.id)}>
+                      📌
+                    </button>
                   )}
-                  <WithdrawMenu ids={[[mr.id, `Mentor ${fullName(mr)}`], [me.id, `Mentee ${fullName(me)}`]]} onWithdraw={p.onWithdraw} />
+                  <button class="small-btn" onClick={() => setSelection({ kind: "pair", menteeId: me.id })}>Edit ›</button>
                 </td>
               </tr>
             );
@@ -238,17 +231,16 @@ export function MatchStep(p: Props) {
       {openMentees.length > 0 && (
         <div class="card">
           <h3>Mentees without a mentor ({openMentees.length})</h3>
-          <table class="pairs">
+          <table class="pairs open-list">
             <tbody>
               {openMentees
                 .filter((m) => visible([m.field], `${fullName(m)} ${m.email}`))
                 .map((m) => (
-                  <tr>
-                    <td><PersonCell person={m} round={p.ctx.firstRound[m.id]} extra={m.nationality} /></td>
-                    <td class="muted">{unmatchedReason(m)}</td>
+                  <tr class="clickable" onClick={() => setSelection({ kind: "mentee", menteeId: m.id })}>
+                    <td class="who"><PersonCell person={m} round={p.ctx.firstRound[m.id]} extra={m.nationality} /></td>
+                    <td><Reason r={menteeOpenReason(m, p.mentors, p.pairs, p.forbidden, p.config)} /></td>
                     <td class="acts">
-                      <MentorPicker mentee={m} current="" {...p} load={load} />
-                      <WithdrawMenu ids={[[m.id, `Mentee ${fullName(m)}`]]} onWithdraw={p.onWithdraw} />
+                      <button class="small-btn">Find a mentor ›</button>
                     </td>
                   </tr>
                 ))}
@@ -260,17 +252,26 @@ export function MatchStep(p: Props) {
       {freeMentors.length > 0 && (
         <div class="card">
           <h3>Mentors without a mentee ({freeMentors.length})</h3>
-          <div class="chips">
-            {freeMentors
-              .filter((m) => visible([m.field], `${fullName(m)} ${m.email}`))
-              .map((m) => (
-                <span class="chip" title={m.email}>
-                  {fullName(m)} · {fieldName(m.field)}
-                  {(p.ctx.firstRound[m.id] ?? 0) > 0 && ` · ${roundLabel(p.ctx.firstRound[m.id])}`}
-                  <button class="chip-x" title="Withdrew" onClick={() => p.onWithdraw(m.id)}>×</button>
-                </span>
-              ))}
-          </div>
+          <table class="pairs open-list">
+            <tbody>
+              {freeMentors
+                .filter((m) => visible([m.field], `${fullName(m)} ${m.email}`))
+                .map((m) => {
+                  const places = capacityOf(m, p.config);
+                  return (
+                    <tr class="clickable" onClick={() => setSelection({ kind: "mentor", mentorId: m.id })}>
+                      <td class="who">
+                        <PersonCell person={m} round={p.ctx.firstRound[m.id]} extra={`${places} place${places > 1 ? "s" : ""} free`} />
+                      </td>
+                      <td><Reason r={mentorOpenReason(m, p.mentees, p.pairs, p.forbidden, p.config)} /></td>
+                      <td class="acts">
+                        <button class="small-btn">Give a mentee ›</button>
+                      </td>
+                    </tr>
+                  );
+                })}
+            </tbody>
+          </table>
         </div>
       )}
 
@@ -278,7 +279,7 @@ export function MatchStep(p: Props) {
         <div class="alert soft">
           <b>{p.ctx.missing.length} people from the memory are missing in the current export.</b> Nothing changes for them:
           their pairs stay, they get no mails, and missing mentors get no new mentees. Check in BayernCollab whether the
-          registration was deleted by mistake. If somebody really stops: choose “Withdrawal…” in the table.
+          registration was deleted by mistake. If somebody really stops: open the pair (“Edit ›”) and choose “… left the program”.
           <div class="chips">
             {p.ctx.missing.map((m) => (
               <span class="chip" title={m.email}>{m.role === "mentor" ? "Mentor" : "Mentee"} {m.firstName} {m.lastName}</span>
@@ -295,7 +296,7 @@ export function MatchStep(p: Props) {
             {withdrawnPeople.map((x) => (
               <span class="chip bad" title={x.email}>
                 {x.role === "mentor" ? "Mentor" : "Mentee"} {fullName(x)}
-                <button class="chip-x" title="Take back in" onClick={() => p.onReactivate(x.id)}>↺</button>
+                <button class="chip-x text" onClick={() => p.onReactivate(x.id)}>take back in</button>
               </span>
             ))}
           </div>
@@ -305,6 +306,38 @@ export function MatchStep(p: Props) {
       <div class="actions">
         <button class="primary" onClick={p.onNext}>Continue to mails & result →</button>
       </div>
+
+      {selection && (
+        <PairPanel
+          selection={selection}
+          mentors={p.mentors}
+          mentees={p.mentees}
+          pairs={p.pairs}
+          fixed={p.fixed}
+          forbidden={p.forbidden}
+          config={p.config}
+          ctx={p.ctx}
+          load={load}
+          onClose={() => setSelection(null)}
+          onAssign={(menteeId, mentorId) => {
+            p.onAssign(menteeId, mentorId);
+            setSelection({ kind: "pair", menteeId });
+          }}
+          onSetMentee={(mentorId, newMenteeId, replaceId) => {
+            p.onSetMentee(mentorId, newMenteeId, replaceId);
+            setSelection({ kind: "pair", menteeId: newMenteeId });
+          }}
+          onUnassign={(menteeId) => {
+            p.onUnassign(menteeId);
+            setSelection(null);
+          }}
+          onToggleLock={p.onToggleLock}
+          onWithdraw={(id) => {
+            p.onWithdraw(id);
+            setSelection(null);
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -318,24 +351,8 @@ function Stat({ value, label, good, warn }: { value: string | number; label: str
   );
 }
 
-function WithdrawMenu({ ids, onWithdraw }: { ids: [string, string][]; onWithdraw: (id: string) => void }) {
-  return (
-    <select
-      class="withdraw"
-      title="Somebody withdrew"
-      value=""
-      onChange={(e) => {
-        const v = (e.target as HTMLSelectElement).value;
-        (e.target as HTMLSelectElement).value = "";
-        if (v) onWithdraw(v);
-      }}
-    >
-      <option value="">Withdrawal…</option>
-      {ids.map(([id, label]) => (
-        <option value={id}>{label} withdrew</option>
-      ))}
-    </select>
-  );
+function Reason({ r }: { r: OpenReason }) {
+  return <span class={cls("open-reason", r.actionable && "actionable")}>{r.actionable ? "→ " : ""}{r.text}</span>;
 }
 
 function PersonCell({ person, extra, warn, round }: { person: Mentor | Mentee; extra?: string; warn?: string; round?: number }) {
@@ -356,41 +373,5 @@ function PersonCell({ person, extra, warn, round }: { person: Mentor | Mentee; e
       {extra && <div class="sub">{extra}</div>}
       {warn && <div class="sub warn">{warn}</div>}
     </div>
-  );
-}
-
-function MentorPicker(p: Props & { mentee: Mentee; current: string; load: Map<string, number> }) {
-  const [open, setOpen] = useState(false);
-  if (!open) {
-    return (
-      <button class="small-btn" onClick={() => setOpen(true)}>
-        {p.current ? "Change" : "Assign"}
-      </button>
-    );
-  }
-  const options = candidatesFor(p.mentee, p.mentors, p.config);
-  return (
-    <select
-      autoFocus
-      value={p.current}
-      onBlur={() => setOpen(false)}
-      onChange={(e) => {
-        const v = (e.target as HTMLSelectElement).value;
-        setOpen(false);
-        if (v && v !== p.current) p.onAssign(p.mentee.id, v);
-      }}
-    >
-      <option value="">Choose a mentor …</option>
-      {options.map(({ mentor, score }) => {
-        const used = p.load.get(mentor.id) ?? 0;
-        const full = used >= capacityOf(mentor, p.config);
-        const tag = !score.compatible ? "✗ does not fit" : `${score.score} pts`;
-        return (
-          <option value={mentor.id}>
-            {fullName(mentor)} · {fieldName(mentor.field)} · {tag} · {used}/{mentor.capacity}{full ? " full" : ""}
-          </option>
-        );
-      })}
-    </select>
   );
 }

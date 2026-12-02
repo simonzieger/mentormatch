@@ -8,5 +8,5 @@
 export * from "./types";
 export * from "./normalize";
 export { scorePair, fieldsCompatible } from "./scoring";
-export { match, candidatesFor, resolveConfig, capacityOf, pairKey, makePair, computeStats } from "./match";
+export { match, candidatesFor, candidatesForMentor, resolveConfig, capacityOf, pairKey, makePair, computeStats } from "./match";
 export { MinCostFlow } from "./mincostflow";

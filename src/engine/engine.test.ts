@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MinCostFlow,
   candidatesFor,
+  candidatesForMentor,
   match,
   normalizeCountry,
   normalizeDate,
@@ -208,6 +209,13 @@ describe("match", () => {
     expect(match({ mentors: [a, b], mentees: [e], forbidden: ["a|e"] }).pairs[0].mentorId).toBe("b");
     const locked = match({ mentors: [a, b], mentees: [e], locked: [{ mentorId: "b", menteeId: "e" }] });
     expect(locked.pairs[0]).toMatchObject({ mentorId: "b", locked: true });
+  });
+
+  it("ranks mentees for one mentor", () => {
+    const m = mentor({ hobbies: ["dancing"] });
+    const list = candidatesForMentor(m, [mentee({ id: "plain" }), mentee({ id: "ece", ...field("ece") }), mentee({ id: "fan", hobbies: ["dancing"] })]);
+    expect(list.map((x) => x.mentee.id)).toEqual(["fan", "plain", "ece"]);
+    expect(list[2].score.compatible).toBe(false);
   });
 
   it("ranks candidates for manual changes", () => {

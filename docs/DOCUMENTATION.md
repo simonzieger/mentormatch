@@ -170,7 +170,9 @@ source ─(1, priority)─► mentee ─(1, cost of pair)─► mentor ─(1 per
 
 **Why priority never costs a match.** The sets of mentees that can be matched together form a matroid (transversal matroid). Therefore a maximum matching exists that contains a maximum set of preferred mentees; preferring on-time mentees never reduces the number of matches.
 
-**Fixed and forbidden pairs.** Pairs from earlier rounds and pairs the user fixed are placed first and use up places. Pairs the user released (✕) are excluded.
+**Fixed and forbidden pairs.** Pairs from earlier rounds and pairs the user pinned are placed first and use up places. Pairs the user released are excluded.
+
+**Manual changes in the review step.** Each pair opens in a side panel. *Change mentor* lists mentors in the order of the rules (fitting, same field, free place, score) and pins the choice. *Change mentee* works from the mentor's side (mentees without a mentor first, then same field, on time, score): choosing a mentee who has another mentor X swaps the two mentees if the old mentee fits X; otherwise the old mentee becomes unmatched. Mentees in pairs from earlier rounds are never offered. With a free place, the mentee can also be added as an extra mentee. The logic is in `src/io/manual.ts`; the panel shows its preview before the click. *Release this pair* keeps both people and forbids the pair. *… left the program* marks a withdrawal: all current pairs are kept and only the open people (the partner) are matched again, so nothing else moves. Every change can be undone (last 20 steps).
 
 The engine (`src/engine/`) is a dependency-free TypeScript library and can be used without the UI.
 
@@ -275,7 +277,7 @@ Requirements: classic Outlook (not “new Outlook”), PowerShell allowed on the
 | Mentor lowers capacity after matching | keeps mentees, gets no new ones |
 | Field changed after matching | pair stays (fixed) |
 | Mentor with 2 mentees when a new mentor arrives | no redistribution; existing pairs are already in contact |
-| Withdrawn person registers again | stays withdrawn until taken back in (↺) |
+| Withdrawn person registers again | stays withdrawn until taken back in |
 | Hobbies as IDs on one side, names on the other | warning; matching without hobbies |
 | Very large rounds | exact up to several hundred people per side |
 

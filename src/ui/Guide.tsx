@@ -21,7 +21,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
         <ol>
           <li>Choose <b>Main round</b>. Drop both BayernCollab exports (mentors, mentees).</li>
           <li>Check the date under <i>Use only current registrations</i>. Follow any yellow hint.</li>
-          <li>Check the pairs. <i>Change</i>, 📌 fix, ✕ release; <i>Re-optimize the rest</i> keeps fixed pairs.</li>
+          <li>Check the pairs. Click a pair to open it. <i>Change mentor</i> or <i>Change mentee</i> (also swaps two mentees between two mentors), release the pair, or mark that somebody left. 📌 pins a pair. Every change can be undone.</li>
           <li>Send the mails – everybody gets one, rejections too.</li>
           <li><b>Save result Excel</b> into the team folder.</li>
         </ol>
@@ -30,7 +30,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
         <ol>
           <li>Choose <b>Late round</b>. Drop both new exports <b>and</b> the newest result Excel.</li>
           <li>Existing pairs stay. Only new people and free places are matched. On-time registrations come first.</li>
-          <li>Somebody withdrew? <i>Withdrawal…</i> next to the pair. The partner gets a new partner if possible, and an info mail.</li>
+          <li>Somebody left? Open the pair → <i>… left the program</i>. Only the partner gets a new partner (if possible) and an info mail; all other pairs stay.</li>
           <li>Send the mails – only changes get a mail. Then save the result Excel (new version).</li>
         </ol>
         <p class="muted small">People who are only missing in the export are not withdrawn. Nothing changes for them.</p>

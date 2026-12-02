@@ -24,6 +24,7 @@ import { BroadcastStep } from "./BroadcastStep";
 import { recipientsFromState } from "../io/broadcast";
 import { fmtDateTime } from "../io/format";
 import { ExportStep } from "./ExportStep";
+import { applyMenteeChange, planMenteeChange } from "../io/manual";
 import { Guide } from "./Guide";
 import { ImportStep } from "./ImportStep";
 import { MatchStep } from "./MatchStep";
@@ -69,6 +70,10 @@ export function App() {
   const [fieldValues, setFieldValues] = usePersistent<Record<string, Field | "">>("fieldValues", {});
   const [pairs, setPairs] = useState<Pair[]>([]);
   const [forbidden, setForbidden] = useState<Set<string>>(new Set());
+  // Undo for manual changes in step 2, and a short notice with an "Undo" button.
+  type Snapshot = { pairs: Pair[]; forbidden: Set<string>; withdrawnNow: Set<string>; reactivated: Set<string> };
+  const [history, setHistory] = useState<Snapshot[]>([]);
+  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
 
   // ---------------------------------------------------------------- import
   const autoSince = useMemo(() => {
@@ -120,6 +125,8 @@ export function App() {
   // New data -> fresh matching.
   useEffect(() => {
     setForbidden(new Set());
+    setHistory([]);
+    setToast(null);
     setWithdrawnNow(new Set());
     setReactivated(new Set());
     rerun(config, [], new Set(), new Set(), new Set());
@@ -193,13 +200,64 @@ export function App() {
     setPairs(rm.pairs);
   }
 
+  // ---------------------------------------------------------------- manual changes (with undo)
+  const nameOf = (id: string) => {
+    const x = [...allMentors, ...allMentees].find((m) => m.id === id);
+    return x ? `${x.firstName} ${x.lastName}`.trim() : id;
+  };
+  function remember(text: string) {
+    setHistory([...history.slice(-19), { pairs, forbidden, withdrawnNow, reactivated }]);
+    setToast({ text, id: Date.now() });
+  }
+  function onUndo() {
+    const last = history[history.length - 1];
+    if (!last) return;
+    setPairs(last.pairs);
+    setForbidden(last.forbidden);
+    setWithdrawnNow(last.withdrawnNow);
+    setReactivated(last.reactivated);
+    setHistory(history.slice(0, -1));
+    setToast(null);
+  }
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 10000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  /**
+   * Keeps every current pair (except those with `dropId`) and matches only the people who are open now.
+   * So a withdrawal changes nothing but the partner of the person who left.
+   */
+  function rematchAround(dropId: string | null, wNow: Set<string>, react: Set<string>): Pair[] {
+    const keep = pairs.filter((p) => p.mentorId !== dropId && p.menteeId !== dropId);
+    const wasLocked = new Map(keep.map((p) => [pairKey(p.mentorId, p.menteeId), p.locked]));
+    const locked = keep
+      .filter((p) => !fixed.has(pairKey(p.mentorId, p.menteeId)))
+      .map(({ mentorId, menteeId }) => ({ mentorId, menteeId }));
+    const rm = matchRound(state, importedMentors, importedMentees, config, { withdrawnNow: wNow, reactivated: react, locked, forbidden });
+    return rm.pairs.map((p) => {
+      const k = pairKey(p.mentorId, p.menteeId);
+      return wasLocked.has(k) ? { ...p, locked: fixed.has(k) || wasLocked.get(k)! } : { ...p, locked: false };
+    });
+  }
+
   function onWithdraw(id: string) {
+    const partners = pairs.filter((p) => p.mentorId === id || p.menteeId === id).map((p) => (p.mentorId === id ? p.menteeId : p.mentorId));
     const w = new Set(withdrawnNow).add(id);
     const r = new Set(reactivated);
     r.delete(id);
+    const next = rematchAround(id, w, r);
+    const oldKeys = new Set(pairs.map((p) => pairKey(p.mentorId, p.menteeId)));
+    const notes = partners.map((x) => {
+      const gotNew = next.some((p) => (p.mentorId === x || p.menteeId === x) && !oldKeys.has(pairKey(p.mentorId, p.menteeId)));
+      const stillHas = next.some((p) => p.mentorId === x || p.menteeId === x);
+      return gotNew ? `${nameOf(x)}: new partner found.` : stillHas ? `${nameOf(x)} keeps the other mentee(s).` : `${nameOf(x)}: no new partner for now.`;
+    });
+    remember([`${nameOf(id)} left the program.`, ...notes].join(" "));
     setWithdrawnNow(w);
     setReactivated(r);
-    rerun(config, pairs.filter((p) => p.mentorId !== id && p.menteeId !== id), forbidden, w, r);
+    setPairs(next);
   }
 
   function onReactivate(id: string) {
@@ -207,14 +265,21 @@ export function App() {
     w.delete(id);
     const r = new Set(reactivated);
     if (state && [...state.people.values()].some((p) => p.email === id && p.status === "withdrawn")) r.add(id);
+    remember(`${nameOf(id)} is back in the program.`);
     setWithdrawnNow(w);
     setReactivated(r);
-    rerun(config, pairs, forbidden, w, r);
+    setPairs(rematchAround(null, w, r));
   }
 
   const byId = <T extends { id: string }>(list: T[], id: string) => list.find((x) => x.id === id)!;
 
   function onAssign(menteeId: string, mentorId: string) {
+    const before = pairs.find((p) => p.menteeId === menteeId);
+    remember(
+      before
+        ? `${nameOf(menteeId)}: mentor changed from ${nameOf(before.mentorId)} to ${nameOf(mentorId)} (pinned).`
+        : `${nameOf(menteeId)} now has ${nameOf(mentorId)} as mentor (pinned).`,
+    );
     const forb = new Set(forbidden);
     forb.delete(pairKey(mentorId, menteeId));
     setForbidden(forb);
@@ -224,9 +289,36 @@ export function App() {
     setPairs([...rest, pair].sort((a, b) => order.get(a.mentorId)! - order.get(b.mentorId)!));
   }
 
+  /** Mentor side: give the mentor `newMenteeId`, replacing `replaceMenteeId` (or as an extra mentee). */
+  function onSetMentee(mentorId: string, newMenteeId: string, replaceMenteeId: string | null) {
+    const c = planMenteeChange(pairs, fixed, mentors, mentees, config, mentorId, newMenteeId, replaceMenteeId);
+    const mentor = nameOf(mentorId);
+    const neu = nameOf(newMenteeId);
+    const from = c.fromMentorId ? nameOf(c.fromMentorId) : "";
+    const old = c.oldMenteeId ? nameOf(c.oldMenteeId) : "";
+    const text =
+      c.kind === "swap"
+        ? `Swapped: ${neu} → ${mentor}, ${old} → ${from} (both pinned).`
+        : c.kind === "replace"
+          ? `${mentor}: mentee changed from ${old} to ${neu} (pinned). ${old} is now without a mentor.`
+          : c.kind === "add"
+            ? `${mentor} now also mentors ${neu} (pinned).`
+            : `${neu} moved from ${from} to ${mentor} (pinned).` +
+              (old ? ` ${old} does not fit ${from} and is now without a mentor.` : ` ${from} has one mentee less.`);
+    remember(text);
+    const forb = new Set(forbidden);
+    for (const f of c.forbid) forb.add(pairKey(f.mentorId, f.menteeId));
+    for (const a of c.add) forb.delete(pairKey(a.mentorId, a.menteeId));
+    setForbidden(forb);
+    const order = new Map(mentors.map((m, i) => [m.id, i]));
+    const next = applyMenteeChange(pairs, c, (m, e) => makePair(byId(mentors, m), byId(mentees, e), config, true));
+    setPairs(next.sort((a, b) => order.get(a.mentorId)! - order.get(b.mentorId)!));
+  }
+
   function onUnassign(menteeId: string) {
     const pair = pairs.find((p) => p.menteeId === menteeId);
     if (!pair) return;
+    remember(`Pair released: ${nameOf(menteeId)} is now without a mentor.`);
     setForbidden(new Set(forbidden).add(pairKey(pair.mentorId, menteeId)));
     setPairs(pairs.filter((p) => p.menteeId !== menteeId));
   }
@@ -350,6 +442,7 @@ export function App() {
               rerun(withData(c));
             }}
             onAssign={onAssign}
+            onSetMentee={onSetMentee}
             onUnassign={onUnassign}
             onToggleLock={(id) => setPairs(pairs.map((p) => (p.menteeId === id ? { ...p, locked: !p.locked } : p)))}
             onReoptimize={() => rerun(config)}
@@ -377,6 +470,13 @@ export function App() {
         )}
       </main>
       {showGuide && <Guide onClose={() => setShowGuide(false)} />}
+      {toast && step === 2 && (
+        <div class="toast" key={toast.id}>
+          <span>{toast.text}</span>
+          {history.length > 0 && <button onClick={onUndo}>Undo</button>}
+          <button class="icon" title="Close" onClick={() => setToast(null)}>✕</button>
+        </div>
+      )}
       <footer class="muted small">
         All data stays in this browser. · MentorMatch · min-cost-flow matching
       </footer>

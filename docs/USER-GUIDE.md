@@ -27,8 +27,14 @@ It is **one file**: `MentorMatch.html`. Double-click it. It opens in your browse
 3. Check the date under **Use only current registrations**. The export contains all semesters; the app suggests the start of the current one.
 4. If a yellow box appears (unknown subject area, possible duplicates), follow its instructions.
 5. **Continue to matching.** Check the pairs. Each pair shows why it was made.
-   - **Change** – choose another mentor. **📌** – fix a pair. **✕** – release a pair.
-   - **Re-optimize the rest** – keeps fixed pairs, matches the rest again.
+   - **Click a pair** (or *Edit ›*). A panel opens with both people in detail:
+     - **Change mentor** – a list of fitting mentors with free places, best first. *Choose* makes the change and pins it.
+     - **Change mentee** – the same from the mentor's side. Mentees without a mentor come first. If you pick a mentee who already has a mentor, the two mentors **swap** (the panel says exactly what happens before you click). If the mentor has a free place, you can also *add* the mentee as an extra one.
+     - **Release this pair** – both stay in the program; the mentee moves to *Mentees without a mentor*.
+     - **… left the program** – see *Somebody leaves* below.
+   - **📌** in the table pins a pair: it stays when you click *Re-optimize the rest*.
+   - Every change shows a notice at the bottom with **Undo**.
+   - Mentees without a mentor: click *Find a mentor ›*. Mentors without a mentee: click the name → *Give … a mentee*.
 6. **Continue to mails & result.** Send the mails (see *Sending many mails* below).
 7. **Save result Excel.** Put it into the team folder.
 
@@ -48,11 +54,11 @@ Use it when new people register, or when somebody withdraws. Also for a single p
 5. Send the mails. **Only changes get a mail** – nobody gets the same news twice.
 6. **Save result Excel** (new version).
 
-### Somebody withdraws
+### Somebody leaves
 
-In step 2, open **Withdrawal…** next to the pair and choose the person.
-- Their partner gets a new partner in the same round if possible, and always a short info mail.
-- The person stays out in all later rounds. **↺** under *Withdrawn* takes them back in.
+In step 2, click the pair and choose **Mentor/Mentee … left the program**, then confirm.
+- Only their partner is affected: a new partner in the same round if possible, and always a short info mail. All other pairs stay.
+- The person stays out in all later rounds. *take back in* under *Withdrawn* reverses it; *Undo* works too.
 
 A person who is simply missing in the export is **not** treated as withdrawn. Nothing changes for them. Only a withdrawal you mark in the app ends a pair.
 

@@ -208,6 +208,21 @@ function sortPairs(pairs: Pair[], mentors: Mentor[]): Pair[] {
   return [...pairs].sort((a, b) => (order.get(a.mentorId) ?? 0) - (order.get(b.mentorId) ?? 0));
 }
 
+/** All mentees for one mentor, best first. Used for manual changes in the UI. */
+export function candidatesForMentor(
+  mentor: Mentor,
+  mentees: Mentee[],
+  config?: Partial<MatchConfig>,
+): { mentee: Mentee; score: PairScore }[] {
+  const c = resolveConfig(config);
+  return mentees
+    .map((mentee) => ({ mentee, score: scorePair(mentor, mentee, c) }))
+    .sort((a, b) => {
+      if (a.score.compatible !== b.score.compatible) return a.score.compatible ? -1 : 1;
+      return b.score.score - a.score.score;
+    });
+}
+
 /** All mentors for one mentee, best first. Used for manual changes in the UI. */
 export function candidatesFor(
   mentee: Mentee,
