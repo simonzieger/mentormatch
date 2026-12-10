@@ -45,8 +45,8 @@ export const COLUMNS: ColumnDef[] = [
   // mentee only
   { key: "homeCountry", label: "Country of home university", aliases: ["country of home university", "home country", "homecountry", "country"], roles: ["mentee"] },
   { key: "homeUniversity", label: "Home university", aliases: ["home university", "homeuniversity", "home uni"], roles: ["mentee"] },
-  { key: "wantsGermanSpeaker", label: "Wish: German-speaking mentor", aliases: ["would you prefer a german-speaking mentor", "german speaking mentor preference", "german-speaking mentor", "german speaking mentor", "germanspeaking", "prefer german"], roles: ["mentee"] },
-  { key: "wantsSameGender", label: "Wish: same gender", aliases: ["would you prefer a mentor of your gender", "mentor of your gender", "gender match", "same gender", "samegender", "gender preference"], roles: ["mentee"] },
+  { key: "wantsGermanSpeaker", label: "Wish: German-speaking mentor", aliases: ["would you prefer a german-speaking mentor", "german speaking mentor preference", "german-speaking mentor", "german speaking mentor", "wants german speaker", "germanspeaking", "prefer german"], roles: ["mentee"] },
+  { key: "wantsSameGender", label: "Wish: same gender", aliases: ["would you prefer a mentor of your gender", "mentor of your gender", "gender match", "same gender", "samegender", "wants same gender", "gender preference"], roles: ["mentee"] },
   { key: "arrivalDate", label: "Arrival date", aliases: ["arrival date", "arrivaldate", "arrival", "ankunft", "availability"], roles: ["mentee"] },
 ];
 

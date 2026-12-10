@@ -7,7 +7,8 @@
     "build": "vite build && node scripts/finalize.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p .",
-    "sample": "node scripts/make-sample.mjs"
+    "sample": "node scripts/make-sample.mjs",
+    "form-page": "node scripts/make-form-page.mjs"
   },
   "keywords": [],
   "author": "",

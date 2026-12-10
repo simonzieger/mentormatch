@@ -2,6 +2,7 @@
  * Reads the Confluence/ConfiForms Excel export (xlsx, xls, csv, html table)
  * and turns rows into Mentor / Mentee objects.
  */
+import { FORM_HOBBIES, FORM_LANGUAGES, optionId } from "./formSpec";
 import * as XLSX from "xlsx-js-style";
 import {
   clean,
@@ -221,7 +222,7 @@ export function toPeople<R extends Role>(
     if (registeredAt) allDates.push(registeredAt);
     const kept = keep.has(clean(get("email")).toLowerCase());
     if (semester && "semester" in m) {
-      if (fold(get("semester")) !== fold(semester) && !kept) {
+      if (semesterName(get("semester")) !== semesterName(semester) && !kept) {
         filteredByDate++;
         return;
       }
@@ -254,8 +255,8 @@ export function toPeople<R extends Role>(
       field,
       studyProgram,
       level: normalizeLevel(get("level")) !== "unknown" ? normalizeLevel(get("level")) : normalizeLevel(studyProgram),
-      languages: normalizeLanguages([get("language1"), get("language2"), get("language3")]),
-      hobbies: normalizeHobbies([get("hobby1"), get("hobby2"), get("hobby3")]),
+      languages: normalizeLanguages([get("language1"), get("language2"), get("language3")].map(fromFormId)),
+      hobbies: normalizeHobbies([get("hobby1"), get("hobby2"), get("hobby3")].map(fromFormId)),
       comments: normalizeComment(get("comments")),
       registeredAt,
     };
@@ -349,6 +350,15 @@ export function monthHistogram(dates: Date[]): { month: string; count: number; d
     .map(([month, count]) => ({ month, count, date: new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1) }));
 }
 
+// ---------------------------------------------------------------- option ids of the new form
+
+/** Hobbies and languages of the new form by their option id ("board-games-chess-card-games"). */
+const FORM_LABEL_BY_ID = new Map(
+  [...FORM_HOBBIES, ...FORM_LANGUAGES].map((label) => [optionId(label), label] as const),
+);
+/** If ConfiForms exports option ids instead of labels: back to the label. Other values stay. */
+export const fromFormId = (v: unknown): unknown => (typeof v === "string" && FORM_LABEL_BY_ID.get(v.trim().toLowerCase())) || v;
+
 // ---------------------------------------------------------------- one form for both roles
 
 /** Header of the column that says "mentor" or "mentee" (one form for both roles). */
@@ -403,13 +413,25 @@ export function semesterKey(text: string): number | null {
   return Number(y[0]) * 2 + (winter ? 1 : 0);
 }
 
+/**
+ * One name for a semester, whatever the form wrote: "winter-2026-27", "WS 2026/27" and
+ * "Winter semester 2026/27" all become "Winter semester 2026/27". Text without a year stays as it is.
+ */
+export function semesterName(v: unknown): string {
+  const s = clean(v);
+  const key = semesterKey(s);
+  if (key == null) return s;
+  const y = Math.floor(key / 2);
+  return key % 2 ? `Winter semester ${y}/${String((y + 1) % 100).padStart(2, "0")}` : `Summer semester ${y}`;
+}
+
 /** Semesters in the semester column, newest first, with the number of rows. */
 export function semestersIn(sheets: (Sheet | undefined)[]): { value: string; count: number }[] {
   const counts = new Map<string, { value: string; count: number }>();
   for (const sh of sheets) {
     if (!sh || !("semester" in sh.mapping)) continue;
     for (const r of sh.rows) {
-      const v = clean(r[sh.mapping.semester]);
+      const v = semesterName(r[sh.mapping.semester]);
       if (!v) continue;
       const k = fold(v);
       const c = counts.get(k) ?? { value: v, count: 0 };

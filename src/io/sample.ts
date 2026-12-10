@@ -1,3 +1,5 @@
+// With the .ts ending, so that the Node scripts (npm run sample) can load this file directly.
+import { FORM_FIELDS, FORM_HOBBIES } from "./formSpec.ts";
 /**
  * Fake demo data in the shape of the Confluence export.
  * All people are invented; emails use the reserved example.org domain.
@@ -197,24 +199,23 @@ export function makeSample(opts: { late?: boolean } = {}): { mentors: unknown[][
 
 // ---------------------------------------------------------------- new form: one export for both roles
 
-/** Column labels of the new BayernCollab form (docs/BAYERNCOLLAB-FORM.md). */
-export const FORM_HEADERS = [
-  "Created", "I register as", "Semester", "Subject area", "First name(s)", "Family name", "Email", "Gender", "Year of birth",
-  "Nationality", "TUM study program", "Level", "Language 1", "Language 2", "Language 3", "Hobby 1", "Hobby 2", "Hobby 3",
-  "Do you speak German?", "How many mentees can you support?", "In Munich from", "Preferred mentee country",
-  "Country of home university", "Home university", "Arrival date", "Would you prefer a German-speaking mentor?",
-  "Would you prefer a mentor of your gender?", "Additional comments", "Consent",
-];
-export const FORM_ROLE = {
-  mentor: "Mentor – I study at TUM and want to help",
-  mentee: "Mentee – I am an international student coming to TUM",
-};
+const formOptions = (name: string) => FORM_FIELDS.find((f) => f.name === name)!.options!;
+const formLabel = (name: string, id: string) => formOptions(name).find(([i]) => i === id)![1];
+
+/** Column labels of the new BayernCollab form (src/io/formSpec.ts), as in its export. */
+export const FORM_HEADERS = ["Created", ...FORM_FIELDS.map((f) => f.label)];
+export const FORM_ROLE = { mentor: formLabel("role", "mentor"), mentee: formLabel("role", "mentee") };
 export const FORM_SUBJECT: Record<FieldKey, string> = {
-  informatics: "Informatics (MINGA)",
-  mathematics: "Mathematics (Buddy)",
-  ece: "Electrical and Computer Engineering (MIX)",
+  informatics: formLabel("subjectArea", "informatics"),
+  mathematics: formLabel("subjectArea", "mathematics"),
+  ece: formLabel("subjectArea", "ece"),
 };
-export const FORM_SAME_GENDER = { yes: "Yes, I prefer a mentor of my gender", no: "No, any gender is fine" };
+export const FORM_SAME_GENDER = { yes: formLabel("wantsSameGender", "yes"), no: formLabel("wantsSameGender", "no") };
+/** Hobby of the old demo -> hobby of the new form (same first word). */
+const formHobby = (h: unknown) => {
+  const first = String(h).split("/")[0].trim().toLowerCase();
+  return FORM_HOBBIES.find((x) => x.toLowerCase().startsWith(first)) ?? "";
+};
 
 /** The demo data as an export of the new form: one file, a role column and a semester column. */
 export function makeFormSample(opts: { late?: boolean } = {}): unknown[][] {
@@ -230,20 +231,21 @@ export function makeFormSample(opts: { late?: boolean } = {}): unknown[][] {
   };
   const yearOf = (v: unknown) => (v instanceof Date ? v.getFullYear() : Number(String(v).slice(-4)));
   const rows: unknown[][] = [];
+  const CONSENT = formLabel("consent", "agree");
   for (const r of s.mentors.slice(1)) {
     rows.push([
       r[0], FORM_ROLE.mentor, semesterOf(r[0]), subjectOf(r[8]), r[1], r[2], r[5], r[3], yearOf(r[4]),
-      r[6], r[7], levelOf(r[7]), r[10], r[11], r[12], r[14], r[15], r[16],
+      r[6], r[7], levelOf(r[7]), r[10], r[11], r[12], formHobby(r[14]), formHobby(r[15]), formHobby(r[16]),
       r[9], r[17], r[18], r[13],
-      "", "", "", "", "", r[19], "I agree",
+      "", "", "", "", "", r[19], CONSENT,
     ]);
   }
   for (const r of s.mentees.slice(1)) {
     rows.push([
       r[0], FORM_ROLE.mentee, semesterOf(r[0]), subjectOf(r[10]), r[1], r[2], r[5], r[3], yearOf(r[4]),
-      r[6], r[9], levelOf(r[9]), r[11], r[12], r[13], r[15], r[16], r[17],
+      r[6], r[9], levelOf(r[9]), r[11], r[12], r[13], formHobby(r[15]), formHobby(r[16]), formHobby(r[17]),
       "", "", "", "",
-      r[7], r[8], r[18], r[14], String(r[19]).startsWith("yes") ? FORM_SAME_GENDER.yes : FORM_SAME_GENDER.no, r[20], "I agree",
+      r[7], r[8], r[18], r[14], String(r[19]).startsWith("yes") ? FORM_SAME_GENDER.yes : FORM_SAME_GENDER.no, r[20], CONSENT,
     ]);
   }
   rows.sort((a, b) => (a[0] as Date).getTime() - (b[0] as Date).getTime());

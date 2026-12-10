@@ -77,22 +77,34 @@ Form name (internal): `cit_mentoring`. Anonymous registration must be allowed: m
 | `comments` | Additional comments | textarea | both | no | |
 | `consent` | Consent | checkbox | both | yes | "I agree that my data is used as described above." |
 
-**Language list:** Arabic, Bengali, Bulgarian, Catalan, Chinese, Croatian, Czech, Danish, Dutch, Finnish, French, German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Malay, Marathi, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Spanish, Swahili, Swedish, Tamil, Telugu, Thai, Turkish, Ukrainian, Urdu, Vietnamese, Other.
+The option lists (languages, hobbies) are in [`src/io/formSpec.ts`](../src/io/formSpec.ts) – the single source for the page and the app. Option ids are readable words (e.g. `board-games-chess-card-games`), so MentorMatch reads the export whether ConfiForms writes the ids or the labels.
 
-**Hobby list** (the app groups them into interest areas; keep the texts):
-adventure sports / rafting / paintball / paragliding · astronomy · athletics / gymnastics / calisthenics · badminton / tennis / table tennis / squash · board games / chess / card games · cinema / movies / series · classical concerts / jazz / opera · climbing / bouldering · comics / anime / manga · computer / video games · cooking / baking / food · dancing · fitness / gym · football / soccer · hiking / trekking / camping · learning languages / cultures · listening to music / concerts · museums / history / art / architecture · nature / picnics / botanics · partying / going out / nightlife · photography · playing an instrument / making music · reading / poetry · running / jogging · skiing / snowboarding / winter sports · swimming / water sports · travelling / sightseeing / city trips · volleyball / basketball · yoga / meditation
+## Create the page
+
+The whole page – text, form, field definitions and confirmation mail – is in [`bayerncollab-page.xml`](bayerncollab-page.xml), in the storage format of BayernCollab.
+
+1. In the space of the mentoring programs: **Create** a new blank page, title e.g. *CIT Mentoring Programs – Registration*.
+2. Open the **source editor** (`<>` in the editor toolbar), delete everything, paste the whole content of `bayerncollab-page.xml`, apply.
+3. In the page text, replace `[SEMESTER]`, `[DATE]` and `[LINK TO THE PRIVACY NOTICE]`.
+4. Check the form admins: the file uses the group `TUINSBSGV-0ALLEINTL` (as on the other CIT forms). If your team uses another group, change it in the macro *ConfiForms Form Definition* (click it → Edit).
+5. Page permissions: anonymous users must be allowed to **view** the page (mentees often have no TUM login yet).
+6. Publish. Make 2–3 test registrations (one mentor, one mentee), export them (form admin menu → Export → Excel or CSV) and drop the file into MentorMatch. Then delete the test entries.
+
+Optional, 2 minutes in the editor: hide the mentor fields for mentees and the other way round – insert *ConfiForms Field Definition Rules*: if `role` is `mentor`, hide `homeCountry`, `homeUniversity`, `arrivalDate`, `wantsGermanSpeaker`, `wantsSameGender`; if `role` is `mentee`, hide `germanSkills`, `capacity`, `availableFrom`, `preferredCountry`. Without the rules, both groups are shown under the headings *Only for mentors* / *Only for mentees*; MentorMatch ignores the fields of the other role.
+
+For developers: the file is generated – change `src/io/formSpec.ts` or `scripts/make-form-page.mjs` and run `npm run form-page`.
 
 ### Rules
 
-1. **Show by role:** the four mentor fields only when `role` is Mentor; the five mentee fields only when `role` is Mentee (ConfiForms Field Definition Rules, action "hide field").
-2. **One registration per email and semester:** a validation rule that refuses a second entry with the same `email` and `semester` ("You are already registered. To change your data, write to us.").
+1. **Show by role** (optional, see above).
+2. **Email check:** the field only accepts something that looks like an email address. A second registration with the same address is no problem: MentorMatch uses the newest one.
 3. **Confirmation mail** (ConfiForms IFTTT, event `onCreated`, action "Send email", to `[entry.email]`):
 
    > Subject: Your registration for the CIT Mentoring Programs
    >
    > Dear [entry.firstName],
    >
-   > thank you for your registration as [entry.role] for the [entry.semester]. We will match mentors and mentees after the registration deadline and write to you then.
+   > thank you for your registration for the CIT Mentoring Programs (MINGA · Buddy · MIX). We match mentors and mentees after the registration deadline and will write to you then.
    >
    > If something changes – for example, you can no longer take part – please write to us.
    >
@@ -100,13 +112,13 @@ adventure sports / rafting / paintball / paragliding · astronomy · athletics /
 
 ### Staff view
 
-Put a ConfiForms TableView with **export enabled** on a child page that only the team can open (page restrictions). On the registration page itself, set the form so that non-admins see only their own records. From the table, export as Excel or CSV and drop the file into MentorMatch.
+The form is set so that non-admins see only their own records, and the data is stored securely (as recommended by TUM IT). Form admins export all entries from the form admin menu (cogwheel → Export) as Excel or CSV and drop the file into MentorMatch.
 
 ---
 
 ## Every semester
 
-1. Change the only option of `semester` to the new semester (e.g. `Summer semester 2027`). Do not delete old entries – MentorMatch filters by semester.
+1. Change the only option of `semester` to the new semester: edit the page, click the definition of `semester`, change the option to e.g. `summer-2027=Summer semester 2027`. Do not delete old entries – MentorMatch filters by semester.
 2. Update deadline and semester in the page text.
 3. After the deadline: export → MentorMatch → main round.
 

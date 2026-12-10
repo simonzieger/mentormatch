@@ -259,3 +259,44 @@ describe("new form: one export for both roles", () => {
     expect(splitByRole(readSheet("mentors.xlsx", toBuffer(sample.mentors)))).toBeNull();
   });
 });
+
+describe("new form: export with field names and option ids", () => {
+  it("reads the same people whether ConfiForms writes labels or ids", async () => {
+    const { makeFormSample } = await import("./sample");
+    const { FORM_FIELDS } = await import("./formSpec");
+    const { splitByRole, semestersIn } = await import("./importer");
+    const byLabel = makeFormSample();
+    // The same export as ConfiForms may write it: field names as headers, option ids as values.
+    const fields = [null, ...FORM_FIELDS];
+    const byId = byLabel.map((row, r) =>
+      row.map((v, c) => {
+        const f = fields[c];
+        if (!f) return r === 0 ? "created" : v;
+        if (r === 0) return f.name;
+        return f.options?.find(([, label]) => label === v)?.[0] ?? v;
+      }),
+    );
+    const read = (rows: unknown[][]) => {
+      const split = splitByRole(readSheet("form.xlsx", toBuffer(rows)))!;
+      const sem = semestersIn([split.mentor, split.mentee])[0].value;
+      return {
+        sem,
+        mentors: toPeople(split.mentor!, "mentor", null, {}, new Set(), sem).people,
+        mentees: toPeople(split.mentee!, "mentee", null, {}, new Set(), sem).people,
+      };
+    };
+    const a = read(byLabel);
+    const b = read(byId);
+    expect(b.sem).toBe("Winter semester 2026/27");
+    expect(b.mentors).toHaveLength(a.mentors.length);
+    expect(b.mentees).toHaveLength(a.mentees.length);
+    for (const [x, y] of a.mentees.map((m, i) => [m, b.mentees[i]] as const)) {
+      expect([y.email, y.field, y.level, y.gender, y.wantsSameGender, y.wantsGermanSpeaker]).toEqual([x.email, x.field, x.level, x.gender, x.wantsSameGender, x.wantsGermanSpeaker]);
+      expect(y.hobbies).toEqual(x.hobbies);
+      expect(y.languages.map((l) => l.toLowerCase())).toEqual(x.languages.map((l) => l.toLowerCase()));
+    }
+    for (const [x, y] of a.mentors.map((m, i) => [m, b.mentors[i]] as const)) {
+      expect([y.capacity, y.germanSkills, y.field]).toEqual([x.capacity, x.germanSkills, x.field]);
+    }
+  });
+});
