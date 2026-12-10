@@ -267,7 +267,9 @@ All templates also have program, programEmail, semester, signature. The program 
 
 ### 8.3 Certificates
 
-`src/io/certificate.ts` builds one A4 PDF per mentor with pdf-lib: letterhead, “To whom it may concern”, place and date, title, a short generic text (program, subject area, semester, number of mentees), the signature image, the signer and a footer. All texts are templates with placeholders and can be edited in the app. The standard PDF font is used, so the file stays small; letters outside Windows-1252 lose their accent (`Yılmaz` → `Yilmaz`). The signature is a PNG chosen by the user; it is stored in the browser only on request.
+`src/io/certificate.ts` builds one A4 PDF per mentor with pdf-lib: letterhead, “To whom it may concern”, place and date, title, a short generic text (program, subject area, semester, number of mentees), the signature image, the signer and a footer. All texts are templates with placeholders and can be edited in the app. The standard PDF font is used, so the file stays small; letters outside Windows-1252 lose their accent (`Yılmaz` → `Yilmaz`). The signature (PNG) and an optional logo (PNG or JPG, top right) are chosen by the user and stored in the browser only on request – no logo is part of the code.
+
+**Lock:** by default each PDF is encrypted with the standard PDF permissions (`@pdfsmaller/pdf-encrypt`, AES-256): it opens without a password and can be printed, but cannot be changed, commented or copied. The owner password is random and not kept; to change a certificate, make a new one. PDF permissions stop normal editing in PDF readers, but they are not a digital signature: special tools can remove them.
 
 Delivery: the Outlook package and the `.eml` drafts carry the PDF as an attachment (`attachments/…` in the ZIP, `Attachments.Add` in the script; `multipart/mixed` in the .eml). A ZIP with only the PDFs is also offered.
 

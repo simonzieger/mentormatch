@@ -28,13 +28,16 @@ interface Props {
   onMail: (m: MailSettings) => void;
   settings: CertificateSettings;
   onSettings: (s: CertificateSettings) => void;
-  signature: { dataUrl: string; remember: boolean } | null;
-  onSignature: (s: { dataUrl: string; remember: boolean } | null) => void;
+  signature: StoredImage | null;
+  onSignature: (s: StoredImage | null) => void;
+  logo: StoredImage | null;
+  onLogo: (s: StoredImage | null) => void;
   semesterHint: string;
   testTo: string;
   onTestTo: (a: string) => void;
 }
 
+export type StoredImage = { dataUrl: string; remember: boolean };
 const dataUrlBytes = (url: string) => Uint8Array.from(atob(url.split(",")[1] ?? ""), (c) => c.charCodeAt(0));
 
 export function CertificateStep(p: Props) {
@@ -60,12 +63,15 @@ export function CertificateStep(p: Props) {
     else n.add(email);
     setChosen(n);
   };
-  const signatureBytes = () => (p.signature ? dataUrlBytes(p.signature.dataUrl) : null);
+  const images = () => ({
+    signature: p.signature ? dataUrlBytes(p.signature.dataUrl) : null,
+    logo: p.logo ? dataUrlBytes(p.logo.dataUrl) : null,
+  });
   const stamp = () => `${today()}_${nowTime()}`;
   const missing = [!s.signerName.trim() && "the signer's name", !p.signature && "the signature"].filter(Boolean);
 
   async function pdfFor(r: Recipient) {
-    return certificatePdf(certificateInput(r, p.mail, new Date()), s, signatureBytes());
+    return certificatePdf(certificateInput(r, p.mail, new Date()), s, images());
   }
 
   /** Builds all PDFs (with progress) and hands them to `use`. */
@@ -98,11 +104,14 @@ export function CertificateStep(p: Props) {
     }
   }
 
-  function onSignatureFile(f: File | undefined) {
+  /** Reads a PNG (or for the logo also a JPG) into a data URL. */
+  function readImage(f: File | undefined, jpgToo: boolean, use: (dataUrl: string) => void) {
     if (!f) return;
-    if (!/png$/i.test(f.type) && !/\.png$/i.test(f.name)) return setError("Please choose a PNG file for the signature.");
+    const ok = /png$/i.test(f.type) || /\.png$/i.test(f.name) || (jpgToo && (/jpe?g$/i.test(f.type) || /\.jpe?g$/i.test(f.name)));
+    if (!ok) return setError(jpgToo ? "Please choose a PNG or JPG file." : "Please choose a PNG file for the signature.");
+    setError("");
     const reader = new FileReader();
-    reader.onload = () => p.onSignature({ dataUrl: String(reader.result), remember: p.signature?.remember ?? false });
+    reader.onload = () => use(String(reader.result));
     reader.readAsDataURL(f);
   }
 
@@ -155,7 +164,7 @@ export function CertificateStep(p: Props) {
             {p.signature ? <img src={p.signature.dataUrl} alt="Signature" /> : <span class="muted small">No signature yet.</span>}
             <label class="btn-like">
               {p.signature ? "Change signature (PNG)" : "Choose signature (PNG)"}
-              <input type="file" accept="image/png" onChange={(e) => onSignatureFile((e.target as HTMLInputElement).files?.[0])} />
+              <input type="file" accept="image/png" onChange={(e) => readImage((e.target as HTMLInputElement).files?.[0], false, (dataUrl) => p.onSignature({ dataUrl, remember: p.signature?.remember ?? false }))} />
             </label>
             {p.signature && <button class="link small" onClick={() => p.onSignature(null)}>Remove</button>}
           </div>
@@ -166,6 +175,28 @@ export function CertificateStep(p: Props) {
             </label>
           )}
           <p class="muted small">Tip: a scan with a transparent or white background, about 600 × 200 pixels.</p>
+          <h3 class="sub-h">Logo (top right)</h3>
+          <div class="sig">
+            {p.logo ? <img src={p.logo.dataUrl} alt="Logo" /> : <span class="muted small">No logo.</span>}
+            <label class="btn-like">
+              {p.logo ? "Change logo" : "Choose logo (PNG or JPG)"}
+              <input type="file" accept="image/png,image/jpeg" onChange={(e) => readImage((e.target as HTMLInputElement).files?.[0], true, (dataUrl) => p.onLogo({ dataUrl, remember: p.logo?.remember ?? true }))} />
+            </label>
+            {p.logo && <button class="link small" onClick={() => p.onLogo(null)}>Remove</button>}
+          </div>
+          {p.logo && (
+            <label class="check small">
+              <input type="checkbox" checked={p.logo.remember} onChange={(e) => p.onLogo({ ...p.logo!, remember: (e.target as HTMLInputElement).checked })} />
+              Remember the logo in this browser
+            </label>
+          )}
+          <p class="muted small">Use the official logo file of your school (corporate design), e.g. as PNG.</p>
+          <label class="check small lock">
+            <input type="checkbox" checked={s.lock} onChange={(e) => set({ lock: (e.target as HTMLInputElement).checked })} />
+            <span>
+              <b>Lock the PDF</b> – opens without a password and can be printed, but cannot be changed or copied.
+            </span>
+          </label>
         </div>
 
         <div class="card">
