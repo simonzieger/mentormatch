@@ -16,7 +16,7 @@ import {
 import { FIELD_NAME } from "../io/format";
 import { outlookPackage } from "../io/outlook";
 import { roundLabel, roundSlug, type MailPlan } from "../io/rounds";
-import { cls, copyText, download, nowTime, today } from "./util";
+import { cls, copyText, download, nowTime, today, watchMailtoOpened } from "./util";
 
 interface Props {
   /** All people of the export (also withdrawn ones, for names in mails). */
@@ -65,6 +65,7 @@ export function ExportStep(p: Props) {
   });
   const [preview, setPreview] = useState<string | null>(null);
   const [copied, setCopied] = useState("");
+  const [noMailApp, setNoMailApp] = useState(false);
 
   const drafts = useMemo(
     () =>
@@ -82,8 +83,10 @@ export function ExportStep(p: Props) {
     p.onMail({ ...p.mail, templates: { ...p.mail.templates, [kind]: { ...t, [field]: value } } });
   const insert = (ph: string) => setTemplate("body", `${t.body}{{${ph}}}`);
   const markDone = (id: string) => {
-    setDone(new Set(done).add(id));
-    p.onMailsOut();
+    const n = new Set(done).add(id);
+    setDone(n);
+    // One by one: step 1 counts as done when every mail was opened.
+    if (drafts.every((d) => n.has(d.id))) p.onMailsOut();
   };
   const toggleDone = (id: string) => {
     const n = new Set(done);
@@ -188,6 +191,7 @@ export function ExportStep(p: Props) {
           </label>
         </div>
         {done.size > 0 && <div class="progress"><span style={{ width: `${drafts.length ? (done.size / drafts.length) * 100 : 0}%` }} /></div>}
+        {noMailApp && <NoMailAppHint onClose={() => setNoMailApp(false)} />}
         <ul class="mails">
           {!drafts.length && <li class="muted">No mails in this round – nothing has changed.</li>}
           {drafts.map((d) => {
@@ -202,7 +206,16 @@ export function ExportStep(p: Props) {
                   {preview === d.id && <MailView d={d} />}
                 </div>
                 {long && <span class="chip bad" title="Some mail programs cut such long links. Use Copy, the Outlook package or the .eml drafts.">long</span>}
-                <a class="btn" href={url} onClick={() => markDone(d.id)}>Open</a>
+                <a
+                  class="btn"
+                  href={url}
+                  onClick={() => {
+                    markDone(d.id);
+                    watchMailtoOpened(() => setNoMailApp(true));
+                  }}
+                >
+                  Open
+                </a>
                 <button
                   onClick={async () => {
                     await copyText(`To: ${d.to.join("; ")}\n${d.cc.length ? `CC: ${d.cc.join("; ")}\n` : ""}Subject: ${d.subject}\n\n${d.body}`);
@@ -287,6 +300,23 @@ export function SemesterCheck({ mail, onMail, hint }: { mail: MailSettings; onMa
       <b>Right semester?</b> The mails name the <b>{mail.semester || "(empty)"}</b>, but this round fits the <b>{hint}</b>.{" "}
       <button class="small-btn" onClick={() => onMail({ ...mail, semester: hint })}>Use “{hint}”</button>
       <span class="muted small"> · or change it under <i>Edit templates & sender</i>.</span>
+    </div>
+  );
+}
+
+/** Shown when "Open" did not bring up a mail program. */
+export function NoMailAppHint({ onClose }: { onClose: () => void }) {
+  return (
+    <div class="alert soft">
+      <b>Nothing opened?</b> Then your computer has no mail program set up for such links.
+      <ul class="tight">
+        <li><b>Mac:</b> open the <i>Mail</i> app → <i>Mail › Settings › General › Default email reader</i> → choose Outlook or Mail.</li>
+        <li><b>Windows:</b> <i>Settings › Apps › Default apps</i> → search “MAILTO” → choose Outlook.</li>
+        <li><b>Chrome:</b> it may send such links to a web mail. Check <code>chrome://settings/handlers</code>.</li>
+        <li>Is the app open inside another app (a preview)? Open <code>MentorMatch.html</code> by double-click in Safari, Chrome or Edge.</li>
+      </ul>
+      Without changing anything: use <b>Copy</b> and paste into a new mail, or the <b>Outlook package</b> / <b>.eml drafts</b>.{" "}
+      <button class="link small" onClick={onClose}>Hide</button>
     </div>
   );
 }

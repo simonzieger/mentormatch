@@ -14,8 +14,8 @@ import { DEFAULT_MAIL_SETTINGS, PLACEHOLDERS, defaultSeparator, emlZip, mailtoUr
 import { FIELD_NAME } from "../io/format";
 import { outlookPackage } from "../io/outlook";
 import { STATUS_NAME, type Status } from "../io/rounds";
-import { MailView, SemesterCheck } from "./ExportStep";
-import { cls, copyText, download, nowTime, today } from "./util";
+import { MailView, NoMailAppHint, SemesterCheck } from "./ExportStep";
+import { cls, copyText, download, nowTime, today, watchMailtoOpened } from "./util";
 
 interface Props {
   recipients: Recipient[];
@@ -32,6 +32,7 @@ export function BroadcastStep(p: Props) {
   const [copied, setCopied] = useState("");
   const [preview, setPreview] = useState<string | null>(null);
   const [sep, setSep] = useState(defaultSeparator());
+  const [noMailApp, setNoMailApp] = useState(false);
 
   const selected = useMemo(() => filterRecipients(p.recipients, filter), [p.recipients, filter]);
   const drafts = useMemo(() => broadcastDrafts(p.mail, selected), [p.mail, selected]);
@@ -203,6 +204,7 @@ export function BroadcastStep(p: Props) {
           </div>
         </div>
         <div class="progress"><span style={{ width: `${drafts.length ? (done.size / drafts.length) * 100 : 0}%` }} /></div>
+        {noMailApp && <NoMailAppHint onClose={() => setNoMailApp(false)} />}
         <ul class="mails">
           {drafts.map((d) => {
             const url = mailtoUrl(d, sep);
@@ -224,7 +226,16 @@ export function BroadcastStep(p: Props) {
                   {preview === d.id && <MailView d={d} />}
                 </div>
                 {url.length > MAILTO_SAFE_LENGTH && <span class="chip bad" title="Too long for some mail programs. Use Copy or a package.">long</span>}
-                <a class="btn" href={url} onClick={() => setDone(new Set(done).add(d.id))}>Open</a>
+                <a
+                  class="btn"
+                  href={url}
+                  onClick={() => {
+                    setDone(new Set(done).add(d.id));
+                    watchMailtoOpened(() => setNoMailApp(true));
+                  }}
+                >
+                  Open
+                </a>
                 <button
                   onClick={async () => {
                     await copyText(`To: ${d.to.join("; ")}\nSubject: ${d.subject}\n\n${d.body}`);

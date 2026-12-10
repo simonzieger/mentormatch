@@ -75,3 +75,19 @@ export const nowTime = () => {
 };
 
 export const cls = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
+
+/**
+ * After a click on a mailto: link, the mail program comes to the front and the browser window loses focus.
+ * If that does not happen within a short time, probably no mail program is set up for mailto: links.
+ */
+export function watchMailtoOpened(onNothing: () => void, ms = 2500) {
+  let left = false;
+  const onBlur = () => {
+    left = true;
+  };
+  window.addEventListener("blur", onBlur);
+  setTimeout(() => {
+    window.removeEventListener("blur", onBlur);
+    if (!left && document.hasFocus()) onNothing();
+  }, ms);
+}
