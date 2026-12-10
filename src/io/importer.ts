@@ -30,6 +30,8 @@ export interface Sheet {
   rows: unknown[][];
   role: Role | null;
   mapping: Record<string, number>;
+  /** Earlier registrations of the same person, already left out (one-form export: the last one counts). */
+  replaced?: number;
 }
 
 /** Reads the first sheet of a file. Finds the header row even below title rows. */
@@ -209,7 +211,7 @@ export function toPeople<R extends Role>(
   const allDates: Date[] = [];
   let filteredByDate = 0;
   const byEmail = new Map<string, P>();
-  let duplicates = 0;
+  let duplicates = sheet.replaced ?? 0;
   const unknown = new Map<string, { key: string; label: string; count: number }>();
 
   sheet.rows.forEach((row, i) => {
@@ -395,6 +397,30 @@ const roleOf = (v: unknown): Role | null => {
 };
 
 /**
+ * Rule of the form: to correct something, people register again – the last registration counts.
+ * So per semester and email address only the newest row stays, even if the role changed in between.
+ * (Within one role, toPeople does the same; this also covers a change from mentor to mentee and back.)
+ */
+function latestPerPerson(sheet: Sheet): unknown[][] {
+  const m = autoMap(sheet.headers, "mentor");
+  const col = (k: string) => (k in m ? (m as Record<string, number>)[k] : -1);
+  const [email, created, semester] = [col("email"), col("registeredAt"), col("semester")];
+  if (email < 0) return sheet.rows;
+  const newest = new Map<string, { row: unknown[]; at: number }>();
+  sheet.rows.forEach((r, i) => {
+    const address = clean(r[email]).toLowerCase();
+    if (!address) return;
+    const key = `${semester >= 0 ? semesterName(clean(r[semester])) : ""}|${address}`;
+    // Without a time, the later row counts (exports are in the order of registration).
+    const at = normalizeDate(created >= 0 ? r[created] : null)?.getTime() ?? i;
+    const prev = newest.get(key);
+    if (!prev || at >= prev.at) newest.set(key, { row: r, at });
+  });
+  const keep = new Set([...newest.values()].map((x) => x.row));
+  return sheet.rows.filter((r) => !clean(r[email]) || keep.has(r));
+}
+
+/**
  * One export with mentors and mentees (new form with a role field) -> two sheets.
  * Returns null if the file has no role column with mentor/mentee values.
  */
@@ -402,13 +428,16 @@ export function splitByRole(sheet: Sheet): Partial<Record<Role, Sheet>> | null {
   const idx = roleColumn(sheet.headers);
   if (idx < 0) return null;
   const rows: Record<Role, unknown[][]> = { mentor: [], mentee: [] };
+  const replaced: Record<Role, number> = { mentor: 0, mentee: 0 };
+  const latest = new Set(latestPerPerson(sheet));
   for (const r of sheet.rows) {
     const role = roleOf(r[idx]);
-    if (role) rows[role].push(r);
+    if (role && latest.has(r)) rows[role].push(r);
+    else if (role) replaced[role]++;
   }
   if (!rows.mentor.length && !rows.mentee.length) return null;
   const part = (role: Role): Sheet => {
-    const s: Sheet = { ...sheet, fileName: `${sheet.fileName} · ${role}s`, rows: rows[role], role, mapping: {} };
+    const s: Sheet = { ...sheet, fileName: `${sheet.fileName} · ${role}s`, rows: rows[role], role, mapping: {}, replaced: replaced[role] };
     s.mapping = refineByContent(s, autoMap(sheet.headers, role));
     return s;
   };

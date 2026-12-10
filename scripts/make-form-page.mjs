@@ -36,11 +36,11 @@ const definition = (f) =>
   ])}</p>`;
 
 /** A table of "label | field" rows, like on the old pages. */
-const rows = (names) =>
+const rows = (names, starred = []) =>
   `<table class="wrapped"><colgroup><col /><col /></colgroup><tbody>${names
     .map((n) => {
       const f = byName[n];
-      return `<tr><td>${esc(f.label)}${f.required ? ` ${star}` : ""}</td><td><div class="content-wrapper"><p>${field(n)}</p></div></td></tr>`;
+      return `<tr><td>${esc(f.label)}${f.required || starred.includes(n) ? ` ${star}` : ""}</td><td><div class="content-wrapper"><p>${field(n)}</p></div></td></tr>`;
     })
     .join("")}</tbody></table>`;
 
@@ -73,18 +73,24 @@ const STEP = {
 };
 const roleChosen = "!role:[empty]";
 const aboutDone = "!subjectArea:[empty]";
+// One step after the other. Each step opens with a select of the step before (selects fire their change
+// event reliably; date pickers may not). Role fields cannot be "required" in ConfiForms (the other role
+// would be blocked), so the gate question of step 3 is marked with * by hand.
+const GATE = { mentor: "capacity", mentee: "wantsGermanSpeaker" };
 const stepRules = [
   showWhen(roleChosen, "role", [STEP.about]),
   showWhen(`role:mentor AND ${aboutDone}`, "role,subjectArea", [STEP.mentor]),
   showWhen(`role:mentee AND ${aboutDone}`, "role,subjectArea", [STEP.mentee]),
-  showWhen(`${roleChosen} AND ${aboutDone}`, "role,subjectArea", [STEP.match, STEP.finish]),
+  showWhen(`!${GATE.mentor}:[empty] OR !${GATE.mentee}:[empty]`, `${GATE.mentor},${GATE.mentee}`, [STEP.match]),
+  showWhen("!hobby1:[empty]", "hobby1", [STEP.finish]),
 ].join("\n");
 
 // ---------------------------------------------------------------- page text
 
 const intro = `<p><strong>Welcome to the CIT Mentoring Programs!</strong> Every semester, students of TUM School of CIT help international students who are new at TUM to get started in Munich – with paperwork, courses, finding your way around, and good company.</p>
 <p>There is one program for each subject area: <strong>MINGA</strong> (Informatics), <strong>Buddy</strong> (Mathematics) and <strong>MIX</strong> (Electrical and Computer Engineering). You register here once, and we match you within your subject area.</p>
-${macro("info", [param("title", "Registration for the [SEMESTER]: until [DATE]")], `<p>Registering takes about 5 minutes. Answer the first question below – the next questions appear step by step. After you send the form, you get a confirmation email.</p>`)}
+${macro("info", [param("title", "Registration for the [SEMESTER]: until [DATE]")], `<p>Registering takes about 5 minutes. Answer the first question below – the next questions appear step by step. After you send the form, you get a confirmation email.</p>
+<p><strong>Made a mistake or changed your mind?</strong> Just fill in the form again with the same email address – we always use your <strong>last</strong> registration.</p>`)}
 <p><strong>How it works</strong></p>
 <ol>
 <li><strong>Register</strong> with this form by the deadline.</li>
@@ -114,9 +120,9 @@ ${panel("cfsteprole", "1 · Which describes you?", `<p>${field("role")}</p>
 <p><em>Not sure? If you are already enrolled at TUM and know your way around, choose the first option (you will be a <strong>mentor</strong>). If you are just coming to TUM from abroad – for a degree or an exchange – choose the second (you will be a <strong>mentee</strong>).</em></p>`)}
 ${panel("cfstepabout", "2 · About you", rows(["firstName", "lastName", "gender", "email", "nationality", "subjectArea"]))}
 ${panel("cfstepmentor", "3 · Helping as a mentor", `<p>As a mentor, you help one to three new international students of your subject area during their first weeks in Munich.</p>
-${rows(ROLE_FIELDS("mentor"))}`)}
+${rows(ROLE_FIELDS("mentor"), [GATE.mentor])}`)}
 ${panel("cfstepmentee", "3 · Your start at TUM", `<p>As a mentee, you get a TUM student of your subject area who helps you during your first weeks in Munich.</p>
-${rows(ROLE_FIELDS("mentee"))}`)}
+${rows(ROLE_FIELDS("mentee"), [GATE.mentee])}`)}
 ${panel("cfstepmatch", "4 · What you would like to share", `<p>Languages you would like to speak with your match, most important first – type to search. Everybody speaks English, so you do not need to list it. All optional.</p>
 ${rows(["language1", "language2", "language3"])}
 <p>Up to three hobbies or interests you would like to share in Munich, most important first (at least one). They are grouped by area – Sports, Outdoors, Culture, Creative, Games, Social – and you can type to search. Programming and the like are not listed: you will have plenty of that anyway.</p>
@@ -164,7 +170,7 @@ ${macro("confiform-ifttt", [
 <li>Email: [entry.email]</li>
 <li>Subject area: [entry.subjectArea.label]</li>
 </ul>
-<p>If something is wrong, please write to us – do not register a second time.</p>
+<p><strong>Something wrong, or changed your mind?</strong> Just fill in the form again with the same email address – we always use your last registration. Once you have received your match, please write to us instead.</p>
 <p>After the registration deadline we match mentors and mentees and write to you with the result. Please note that we cannot always consider all of your preferences for the matching. Thank you for your understanding.</p>
 <p>If you can no longer take part (for example, because you postpone your study start), please let us know as soon as possible.</p>
 <p>Best regards,</p>
@@ -172,7 +178,7 @@ ${macro("confiform-ifttt", [
 <p>Team Mentoring Programs<br />TUM School of CIT<br />${mail(MINGA)} (MINGA and Buddy)<br />${mail(MIX)} (MIX)</p>`)}
 <p><br /></p>`)}${macro("confiform-entry-register", [
   param("formName", FORM_NAME),
-  param("registrationMessage", "Thanks! We've registered [entry.firstName] [entry.lastName] and sent a confirmation email to [entry.email]."),
+  param("registrationMessage", "Thanks! We've registered [entry.firstName] [entry.lastName] and sent a confirmation email to [entry.email]. To change something, just register again with the same email address – your last registration counts."),
   param("embedded", "true"),
   param("atlassian-macro-output-type", "INLINE"),
 ], layout)}

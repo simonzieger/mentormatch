@@ -39,7 +39,7 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 1. In the space of the mentoring programs: **Create** a new blank page, title e.g. *CIT Mentoring Programs – Registration*.
 2. Open the **source editor** (`<>`), delete everything, paste the whole content of `bayerncollab-page.xml`, apply.
 3. Replace `[SEMESTER]` (twice) and `[DATE]` in the text.
-4. Publish (the form does not show in the preview). Test: at first only step 1 is visible. Choose an option – step 2 appears. Choose the subject area – the rest appears, with the questions for the chosen role only.
+4. Publish (the form does not show in the preview). Test: at first only step 1 is visible. Choose an option – step 2 appears. Choose the subject area – step 3 for the chosen role appears; then step 4 and 5, one after the other.
 5. Make 2–3 test registrations, export them (form admin menu → Export → Excel or CSV), drop the file into MentorMatch. Then delete the test entries.
 6. Keep the old pages locked and link the new one.
 
@@ -85,15 +85,17 @@ Role fields are not required in ConfiForms (a hidden required field could block 
 
 ### Rules
 
-- **Steps:** four *Field Definition Rules* of the type *Show container*, each with *reverse rule* (so they also hide again):
+- **Steps:** five *Field Definition Rules* of the type *Show container*, each with *reverse rule* (so they also hide again). Each step opens when a question of the step before is answered:
   - `!role:[empty]` → step 2
   - `role:mentor AND !subjectArea:[empty]` → step 3 for mentors
   - `role:mentee AND !subjectArea:[empty]` → step 3 for mentees
-  - `!role:[empty] AND !subjectArea:[empty]` → steps 4 and 5
+  - `!capacity:[empty] OR !wantsGermanSpeaker:[empty]` → step 4 (these two questions are marked with * by hand)
+  - `!hobby1:[empty]` → step 5
 
   A rule finds its panel by a CSS selector: the panel that contains the anchor of the step (e.g. `cfstepabout`) or one of its fields (`#i_firstName`). If a rule does not work in BayernCollab, its panel just stays visible: the form still works, only less guided.
 - **Timestamp and semester:** as the timestamp on the old mentor page – set when the entry is created, hidden in the form.
 - **Confirmation mail** after each registration: the thank-you of the old pages, name, email and subject area to check, what happens next, how to withdraw, the contact addresses.
+- **Corrections:** people simply register again with the same email address; the page, the message after sending and the confirmation mail say so. MentorMatch uses only the last registration per semester and email, even if the role changed. After the matching, a new registration does not undo a pair (people write to the team instead).
 
 ---
 

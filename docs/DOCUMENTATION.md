@@ -109,7 +109,8 @@ Required: first name, last name, email, subject area or study program. Without a
 ### 4.4 Current registrations and duplicates
 
 - The export contains every registration ever made. The app finds the current round automatically: the newest block of registrations without a gap of more than 45 days. The user can change the date. In late rounds the date of the main round is used, and people from the memory always count.
-- The same email twice: the newest registration counts.
+- The same email twice: the newest registration counts. This is also the rule people are told: to correct something, they register again. In the one-form export it holds per semester even across roles (mentor → mentee), see `latestPerPerson` in `src/io/importer.ts`.
+- After the matching, a new registration does not undo a pair: someone with a pair who registers again in the other role is left out of the round.
 - Same name with different emails: hint only.
 
 ---

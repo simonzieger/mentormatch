@@ -264,8 +264,12 @@ export function matchRound(
   } = {},
 ): RoundMatch {
   const ctx = prepareRound(state, mentors, mentees, options.withdrawnNow ?? new Set(), options.reactivated ?? new Set());
-  const activeMentors = [...mentors, ...ctx.ghostMentors].filter((m) => !ctx.withdrawn.has(m.id));
-  const activeMentees = [...mentees, ...ctx.ghostMentees].filter((m) => !ctx.withdrawn.has(m.id));
+  // Someone with a pair who registers again in the other role: the pair stays, the new registration is
+  // left out (after the matching, a new registration does not undo a match – people write to us instead).
+  const pairedAsMentor = new Set(ctx.fixedPairs.map((p) => p.mentorEmail));
+  const pairedAsMentee = new Set(ctx.fixedPairs.map((p) => p.menteeEmail));
+  const activeMentors = [...mentors, ...ctx.ghostMentors].filter((m) => !ctx.withdrawn.has(m.id) && !pairedAsMentee.has(m.id));
+  const activeMentees = [...mentees, ...ctx.ghostMentees].filter((m) => !ctx.withdrawn.has(m.id) && !pairedAsMentor.has(m.id));
   const fixed = ctx.fixedPairs.map((p) => ({ mentorId: p.mentorEmail, menteeId: p.menteeEmail }));
   const result = match({
     mentors: activeMentors,

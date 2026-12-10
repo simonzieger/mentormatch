@@ -227,8 +227,9 @@ describe("new form: one export for both roles", () => {
     const { splitByRole, semestersIn, semesterKey } = await import("./importer");
     const sheet = readSheet("form.xlsx", toBuffer(makeFormSample()));
     const split = splitByRole(sheet)!;
-    expect(split.mentor!.rows).toHaveLength(61);
-    expect(split.mentee!.rows).toHaveLength(81);
+    expect(split.mentor!.rows).toHaveLength(60); // the demo has one mentor and one mentee who registered twice
+    expect(split.mentee!.rows).toHaveLength(80);
+    expect([split.mentor!.replaced, split.mentee!.replaced]).toEqual([1, 1]);
     expect(split.mentor!.mapping).toHaveProperty("capacity");
     expect(split.mentee!.mapping).toHaveProperty("arrivalDate");
     expect(split.mentee!.mapping).toHaveProperty("semester");
@@ -315,5 +316,28 @@ describe("hobby and language lists of the new form", () => {
     expect(hobbyArea("partying / going out")).toBe("social"); // not "culture" because of "art"
     expect(normalizeLanguages(["Chinese (Mandarin)", "Kannada"])).toEqual(["Chinese", "Kannada"]);
     expect(new Set(FORM_LANGUAGES).size).toBe(FORM_LANGUAGES.length);
+  });
+});
+
+describe("register again to correct", () => {
+  it("keeps only the last registration per semester and email, also across roles", async () => {
+    const { splitByRole } = await import("./importer");
+    const { FORM_ROLE } = await import("./sample");
+    const headers = ["Created", "I register as", "Semester", "First name(s)", "Family name (last name, surname)", "Email", "Subject area affiliation"];
+    const row = (d: string, role: string, sem: string, first: string, email: string) => [new Date(d), role, sem, first, "X", email, "Mathematics"];
+    const sheet = {
+      fileName: "f", headers, role: null, mapping: {},
+      rows: [
+        row("2026-08-01", FORM_ROLE.mentor, "winter-2026-27", "Anna", "anna@x.de"),
+        row("2026-08-05", FORM_ROLE.mentee, "winter-2026-27", "Anna", "ANNA@x.de"), // changed her mind
+        row("2026-08-02", FORM_ROLE.mentor, "winter-2026-27", "Ben", "ben@x.de"),
+        row("2026-08-03", FORM_ROLE.mentor, "winter-2026-27", "Benjamin", "ben@x.de"), // corrected his name
+        row("2027-01-10", FORM_ROLE.mentor, "summer-2027", "Anna", "anna@x.de"), // next semester: does not touch this one
+      ],
+    } as unknown as Parameters<typeof splitByRole>[0];
+    const split = splitByRole(sheet)!;
+    const names = (rows: unknown[][]) => rows.map((r) => `${r[3]} ${r[2]}`);
+    expect(names(split.mentor!.rows)).toEqual(["Benjamin winter-2026-27", "Anna summer-2027"]);
+    expect(names(split.mentee!.rows)).toEqual(["Anna winter-2026-27"]);
   });
 });
