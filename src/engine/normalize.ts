@@ -95,12 +95,14 @@ export function normalizeDate(v: unknown): Date | null {
   if (v == null || v === "") return null;
   if (v instanceof Date) return isNaN(v.getTime()) ? null : v;
   if (typeof v === "number") {
+    if (Number.isInteger(v) && v >= 1900 && v <= 2100) return new Date(v, 0, 1); // a year ("Year of birth")
     if (v > 1e11) return new Date(v); // epoch ms
     if (v > 1e9) return new Date(v * 1000); // epoch s
     if (v > 10000 && v < 80000) return excelSerialToDate(v);
     return null;
   }
   const s = fixMojibake(clean(v));
+  if (/^(19|20)\d\d$/.test(s)) return new Date(Number(s), 0, 1);
   if (/^\d{11,14}$/.test(s)) return new Date(Number(s));
   // "16. November 1999", "05. April 2018 21:41", "20 Dec 2017", "December 20, 2017"
   let mm = s.match(/^(\d{1,2})\.?\s*([A-Za-zÄÖÜäöü]{3,})\.?\s+(\d{4})(?:,?\s+(\d{1,2}):(\d{2}))?/);
@@ -250,7 +252,8 @@ export function normalizeLanguage(v: unknown): string {
     .replace(/\(.*?\)/g, "") // "Spanish (native)" -> "Spanish"
     .replace(/[-–:,]\s*(native|fluent|basic|c1|c2|b1|b2|a1|a2|muttersprache).*$/i, "")
     .trim();
-  if (!s || /^(-|none|keine|n\/a|na)$/i.test(s)) return "";
+  // "Other" from a dropdown says nothing: two people with "Other" do not share a language.
+  if (!s || /^(-|none|keine|n\/a|na|other|others|andere|sonstige)$/i.test(s)) return "";
   const key = fold(s);
   if (LANGUAGE_ALIASES[key]) return LANGUAGE_ALIASES[key];
   return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();

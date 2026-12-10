@@ -43,6 +43,8 @@ export interface RoundInfo {
   date: Date;
   /** Date filter of this round (registrations from). */
   since: Date | null;
+  /** Semester filter of this round (forms with a semester field). */
+  semester: string | null;
   newMentees: number;
   newMentors: number;
   newPairs: number;
@@ -77,7 +79,7 @@ const STATUS_HEADERS = [
   "Email", "Role", "First name", "Last name", "Field", "Registered in", "Status",
   "Partner (email)", "Pair since", "Last informed about", "Informed in", "Withdrew in",
 ];
-const ROUNDS_HEADERS = ["Round", "Date", "Registrations from", "New mentees", "New mentors", "New pairs", "Withdrawals"];
+const ROUNDS_HEADERS = ["Round", "Date", "Registrations from", "Semester", "New mentees", "New mentors", "New pairs", "Withdrawals"];
 const col = (r: Record<string, unknown>, header: string): unknown => r[header];
 
 // ---------------------------------------------------------------- read
@@ -125,6 +127,7 @@ export function readState(data: ArrayBuffer): MatchState | null {
         index: parseRound(col(r, "Round")),
         date: normalizeDate(col(r, "Date")) ?? new Date(),
         since: normalizeDate(col(r, "Registrations from")),
+        semester: clean(col(r, "Semester")) || null,
         newMentees: Number(col(r, "New mentees")) || 0,
         newMentors: Number(col(r, "New mentors")) || 0,
         newPairs: Number(col(r, "New pairs")) || 0,
@@ -134,7 +137,7 @@ export function readState(data: ArrayBuffer): MatchState | null {
   }
   if (!rounds.length) {
     const last = Math.max(0, ...[...people.values()].map((p) => p.firstRound));
-    for (let i = 0; i <= last; i++) rounds.push({ index: i, date: new Date(), since: null, newMentees: 0, newMentors: 0, newPairs: 0, withdrawals: 0 });
+    for (let i = 0; i <= last; i++) rounds.push({ index: i, date: new Date(), since: null, semester: null, newMentees: 0, newMentors: 0, newPairs: 0, withdrawals: 0 });
   }
   rounds.sort((a, b) => a.index - b.index);
   return { rounds, people, pairs };
@@ -348,6 +351,7 @@ export function nextState(
   mails: MailPlan,
   since: Date | null,
   date = new Date(),
+  semester: string | null = null,
 ): MatchState {
   const r = ctx.roundIndex;
   const people = new Map<string, StatePerson>();
@@ -400,6 +404,7 @@ export function nextState(
     index: r,
     date,
     since,
+    semester,
     newMentees: prev ? ctx.newMentees : allMentees.length,
     newMentors: prev ? ctx.newMentors : allMentors.length,
     newPairs: mails.newPairs.length,
@@ -430,7 +435,7 @@ export function stateRows(state: MatchState): { status: unknown[][]; rounds: unk
     p.informedRound == null ? "" : roundLabel(p.informedRound),
     p.withdrawnRound == null ? "" : roundLabel(p.withdrawnRound),
   ]);
-  const rounds = state.rounds.map((r) => [roundLabel(r.index), r.date, r.since ?? "", r.newMentees, r.newMentors, r.newPairs, r.withdrawals]);
+  const rounds = state.rounds.map((r) => [roundLabel(r.index), r.date, r.since ?? "", r.semester ?? "", r.newMentees, r.newMentors, r.newPairs, r.withdrawals]);
   return { status, rounds, statusHeaders: STATUS_HEADERS, roundHeaders: ROUNDS_HEADERS };
 }
 

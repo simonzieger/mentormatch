@@ -194,3 +194,58 @@ export function makeSample(opts: { late?: boolean } = {}): { mentors: unknown[][
   }
   return { mentors, mentees };
 }
+
+// ---------------------------------------------------------------- new form: one export for both roles
+
+/** Column labels of the new BayernCollab form (docs/BAYERNCOLLAB-FORM.md). */
+export const FORM_HEADERS = [
+  "Created", "I register as", "Semester", "Subject area", "First name(s)", "Family name", "Email", "Gender", "Year of birth",
+  "Nationality", "TUM study program", "Level", "Language 1", "Language 2", "Language 3", "Hobby 1", "Hobby 2", "Hobby 3",
+  "Do you speak German?", "How many mentees can you support?", "In Munich from", "Preferred mentee country",
+  "Country of home university", "Home university", "Arrival date", "Would you prefer a German-speaking mentor?",
+  "Would you prefer a mentor of your gender?", "Additional comments", "Consent",
+];
+export const FORM_ROLE = {
+  mentor: "Mentor – I study at TUM and want to help",
+  mentee: "Mentee – I am an international student coming to TUM",
+};
+export const FORM_SUBJECT: Record<FieldKey, string> = {
+  informatics: "Informatics (MINGA)",
+  mathematics: "Mathematics (Buddy)",
+  ece: "Electrical and Computer Engineering (MIX)",
+};
+export const FORM_SAME_GENDER = { yes: "Yes, I prefer a mentor of my gender", no: "No, any gender is fine" };
+
+/** The demo data as an export of the new form: one file, a role column and a semester column. */
+export function makeFormSample(opts: { late?: boolean } = {}): unknown[][] {
+  const s = makeSample(opts);
+  const semesterOf = (d: unknown) => ((d as Date).getMonth() >= 2 ? "Winter semester 2026/27" : "Summer semester 2026");
+  const subjectOf = (v: unknown): string => {
+    const t = String(v).toLowerCase();
+    return t.includes("electrical") ? FORM_SUBJECT.ece : t.includes("math") ? FORM_SUBJECT.mathematics : FORM_SUBJECT.informatics;
+  };
+  const levelOf = (program: unknown) => {
+    const p = String(program).toLowerCase();
+    return p.startsWith("bsc") ? "Bachelor" : p.includes("exchange") ? "Exchange" : "Master";
+  };
+  const yearOf = (v: unknown) => (v instanceof Date ? v.getFullYear() : Number(String(v).slice(-4)));
+  const rows: unknown[][] = [];
+  for (const r of s.mentors.slice(1)) {
+    rows.push([
+      r[0], FORM_ROLE.mentor, semesterOf(r[0]), subjectOf(r[8]), r[1], r[2], r[5], r[3], yearOf(r[4]),
+      r[6], r[7], levelOf(r[7]), r[10], r[11], r[12], r[14], r[15], r[16],
+      r[9], r[17], r[18], r[13],
+      "", "", "", "", "", r[19], "I agree",
+    ]);
+  }
+  for (const r of s.mentees.slice(1)) {
+    rows.push([
+      r[0], FORM_ROLE.mentee, semesterOf(r[0]), subjectOf(r[10]), r[1], r[2], r[5], r[3], yearOf(r[4]),
+      r[6], r[9], levelOf(r[9]), r[11], r[12], r[13], r[15], r[16], r[17],
+      "", "", "", "",
+      r[7], r[8], r[18], r[14], String(r[19]).startsWith("yes") ? FORM_SAME_GENDER.yes : FORM_SAME_GENDER.no, r[20], "I agree",
+    ]);
+  }
+  rows.sort((a, b) => (a[0] as Date).getTime() - (b[0] as Date).getTime());
+  return [FORM_HEADERS, ...rows];
+}

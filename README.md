@@ -12,7 +12,8 @@ It reads the registration exports from BayernCollab (Confluence), matches intern
 
 - **[User guide](docs/USER-GUIDE.md)** – how to run a main round, a late round and a broadcast. Also inside the app (*? Guide*).
 - **[Documentation](docs/DOCUMENTATION.md)** – problem, process, rules, algorithm, memory format, mails, edge cases, development.
-- **[Form recommendations](docs/FORM-RECOMMENDATIONS.md)** – how to improve the BayernCollab forms.
+- **[Registration page](docs/BAYERNCOLLAB-FORM.md)** – the new BayernCollab page: one form for mentors and mentees.
+- **[Form recommendations](docs/FORM-RECOMMENDATIONS.md)** – problems of the old forms.
 - **[Development guide](docs/DEVELOPMENT.md)** – for developers: setup, architecture, rules that must not break, common changes, releases.
 
 ## Features

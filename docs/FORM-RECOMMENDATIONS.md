@@ -1,5 +1,7 @@
 # Recommendations for the BayernCollab forms
 
+> **New:** all recommendations below are built into one new registration page – see [BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md). This file explains the problems of the old two forms.
+
 MentorMatch works with the forms as they are. These changes make the matching more exact and save work. Ordered by benefit.
 
 ## 1. Fixed option lists with text, not IDs (most important)

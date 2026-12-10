@@ -220,3 +220,42 @@ describe("saved templates", () => {
     expect(kept).toEqual({ menteeUnmatched: mine });
   });
 });
+
+describe("new form: one export for both roles", () => {
+  it("splits by role, filters by semester and reads all fields", async () => {
+    const { makeFormSample } = await import("./sample");
+    const { splitByRole, semestersIn, semesterKey } = await import("./importer");
+    const sheet = readSheet("form.xlsx", toBuffer(makeFormSample()));
+    const split = splitByRole(sheet)!;
+    expect(split.mentor!.rows).toHaveLength(61);
+    expect(split.mentee!.rows).toHaveLength(81);
+    expect(split.mentor!.mapping).toHaveProperty("capacity");
+    expect(split.mentee!.mapping).toHaveProperty("arrivalDate");
+    expect(split.mentee!.mapping).toHaveProperty("semester");
+
+    const sems = semestersIn([split.mentor, split.mentee]);
+    expect(sems.map((x) => x.value)).toEqual(["Winter semester 2026/27", "Summer semester 2026"]);
+    expect(semesterKey("WS 2026/27")! > semesterKey("Summer semester 2026")!).toBe(true);
+
+    const mentors = toPeople(split.mentor!, "mentor", null, {}, new Set(), sems[0].value);
+    const mentees = toPeople(split.mentee!, "mentee", null, {}, new Set(), sems[0].value);
+    expect(mentors.people).toHaveLength(46);
+    expect(mentees.people).toHaveLength(62);
+    expect(mentees.filteredByDate).toBe(18);
+    const m = mentees.people[0];
+    expect(m.field).not.toBeNull();
+    expect(["bsc", "msc", "exchange"]).toContain(m.level);
+    expect(m.birthDate?.getMonth()).toBe(0); // year of birth -> 1 January
+    expect(mentors.people.every((p) => p.capacity >= 1 && p.capacity <= 3)).toBe(true);
+    expect(mentees.people.some((p) => p.wantsSameGender)).toBe(true);
+    expect(mentees.people.some((p) => !p.wantsSameGender)).toBe(true);
+    const result = match({ mentors: mentors.people, mentees: mentees.people });
+    expect(result.pairs.length).toBeGreaterThan(40);
+  });
+
+  it("keeps the old two exports working (no role column)", async () => {
+    const { splitByRole } = await import("./importer");
+    const sample = makeSample();
+    expect(splitByRole(readSheet("mentors.xlsx", toBuffer(sample.mentors)))).toBeNull();
+  });
+});

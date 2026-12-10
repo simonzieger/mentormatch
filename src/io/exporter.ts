@@ -153,7 +153,7 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
   XLSX.utils.book_append_sheet(wb, mentorSheet, "Mentor places");
   const st = stateRows(input.state);
   XLSX.utils.book_append_sheet(wb, sheet(st.statusHeaders, st.status as Row[], [30, 9, 14, 16, 12, 14, 13, 40, 13, 18, 14, 14]), STATUS_SHEET);
-  XLSX.utils.book_append_sheet(wb, sheet(st.roundHeaders, st.rounds as Row[], [14, 12, 15, 13, 14, 12, 11]), ROUNDS_SHEET);
+  XLSX.utils.book_append_sheet(wb, sheet(st.roundHeaders, st.rounds as Row[], [14, 12, 15, 22, 13, 14, 12, 11]), ROUNDS_SHEET);
   XLSX.utils.book_append_sheet(wb, settings, "Settings");
   return wb;
 }

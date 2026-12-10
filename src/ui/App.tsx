@@ -6,8 +6,8 @@ import { unmatchedWithReasons } from "../io/openReasons";
 import { autoMap, headerId, indexOfHeaderId, type Role } from "../io/columns";
 import { DEFAULT_MAIL_SETTINGS, customTemplates, semesterFromArrivals, suggestSemester, type MailSettings } from "../io/email";
 import { buildWorkbook, workbookBytes } from "../io/exporter";
-import { frequentLanguageIds, guessRoundStart, readSheet, refineByContent, toPeople, type Sheet } from "../io/importer";
-import { makeSample } from "../io/sample";
+import { frequentLanguageIds, guessRoundStart, readSheet, refineByContent, semestersIn, splitByRole, toPeople, type Sheet } from "../io/importer";
+import { makeFormSample } from "../io/sample";
 import {
   emailChangeCandidates,
   fixedKeys,
@@ -62,6 +62,8 @@ export function App() {
   };
   const [sheets, setSheets] = useState<Partial<Record<Role, Sheet>>>({});
   const [sinceChoice, setSinceChoice] = useState<Date | null | undefined>(undefined); // undefined = automatic
+  // Forms with a semester field: filter by semester instead of by date. undefined = automatic, null = all.
+  const [semesterChoice, setSemesterChoice] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState("");
   const [rawConfig, setRawConfig] = usePersistent<MatchConfig>("config", DEFAULT_CONFIG);
   const [savedMail, saveMail] = usePersistent<MailSettings>("mail", DEFAULT_MAIL_SETTINGS);
@@ -108,13 +110,17 @@ export function App() {
   const mainSince = state?.rounds[0]?.since ?? null;
   const since = sinceChoice === undefined ? mainSince ?? autoSince : sinceChoice;
   const keep = useMemo(() => new Set([...(state?.people.values() ?? [])].map((p) => p.email)), [state]);
+  // Semester field: the semester of the main round in a late round, else the newest semester in the export.
+  const semesters = useMemo(() => semestersIn([sheets.mentor, sheets.mentee]), [sheets]);
+  const mainSemester = state?.rounds[0]?.semester ?? null;
+  const semester = !semesters.length ? null : semesterChoice === undefined ? mainSemester ?? semesters[0].value : semesterChoice;
 
   const imports = useMemo(
     () => ({
-      mentor: sheets.mentor ? toPeople(sheets.mentor, "mentor", since, fieldValues, keep) : undefined,
-      mentee: sheets.mentee ? toPeople(sheets.mentee, "mentee", since, fieldValues, keep) : undefined,
+      mentor: sheets.mentor ? toPeople(sheets.mentor, "mentor", since, fieldValues, keep, semester) : undefined,
+      mentee: sheets.mentee ? toPeople(sheets.mentee, "mentee", since, fieldValues, keep, semester) : undefined,
     }),
-    [sheets, since, fieldValues, keep],
+    [sheets, since, fieldValues, keep, semester],
   );
   const importedMentors = imports.mentor?.people ?? NO_MENTORS;
   const importedMentees = imports.mentee?.people ?? NO_MENTEES;
@@ -169,6 +175,12 @@ export function App() {
           continue;
         }
         const sheet = readSheet(f.name, data);
+        // One form for both roles: the export has a role column and holds mentors and mentees.
+        const split = splitByRole(sheet);
+        if (split) {
+          for (const r of ["mentor", "mentee"] as Role[]) if (split[r]) next[r] = applySavedMapping(split[r]!, r);
+          continue;
+        }
         let role = sheet.role;
         if (!role) {
           // Neither form recognized: accept it only if it has the columns every registration has.
@@ -198,24 +210,22 @@ export function App() {
     setError(errors.join(" "));
     setSheets(next);
     setSinceChoice(undefined);
+    setSemesterChoice(undefined);
     // Only exports and nothing chosen yet: that is a main round.
     if (!memories.length && (next.mentor || next.mentee)) chooseMainIfOpen();
   }
 
   function onDemo() {
+    // The demo is an export of the new form (one file for both roles).
     // In a late round: the same demo plus a few registrations from September.
     const late = roundMode === "late";
-    const s = makeSample({ late });
-    const toBuf = (rows: unknown[][]) => {
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows, { cellDates: true }), "Export");
-      return XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
-    };
-    setSheets({
-      mentor: applySavedMapping(readSheet(`DEMO Mentor Registration${late ? " (September)" : ""}.xlsx`, toBuf(s.mentors)), "mentor"),
-      mentee: applySavedMapping(readSheet(`DEMO Mentee Registration${late ? " (September)" : ""}.xlsx`, toBuf(s.mentees)), "mentee"),
-    });
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(makeFormSample({ late }), { cellDates: true }), "Export");
+    const sheet = readSheet(`DEMO form export${late ? " (September)" : ""}.xlsx`, XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer);
+    const split = splitByRole(sheet)!;
+    setSheets({ mentor: applySavedMapping(split.mentor!, "mentor"), mentee: applySavedMapping(split.mentee!, "mentee") });
     setSinceChoice(undefined);
+    setSemesterChoice(undefined);
     chooseMainIfOpen();
   }
 
@@ -390,7 +400,7 @@ export function App() {
   }, [unsaved]);
 
   function onExcel() {
-    const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since);
+    const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since, new Date(), semester);
     const open = unmatchedWithReasons(mentors, mentees, pairs, forbidden, config);
     const wb = buildWorkbook({
       mentors, mentees, pairs, unmatchedMentees: open.mentees, unmatchedMentors: open.mentors,
@@ -423,17 +433,20 @@ export function App() {
       };
     }
     if (!ready) return null;
-    const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since);
+    const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since, new Date(), semester);
     return { recipients: recipientsFromState(next), source: `current result of this session (${roundLabel(ctx.roundIndex)}, not saved yet)` };
-  }, [step, broadcastOnly, memory, ready, state, ctx, allMentors, allMentees, pairs, plan, since]);
+  }, [step, broadcastOnly, memory, ready, state, ctx, allMentors, allMentees, pairs, plan, since, semester]);
   // The semester belongs to the main round: its date from the memory, or today for a new main round.
   // Best from the mentees' arrival dates; else from the date of the main round.
-  const semesterHint = useMemo(
-    () =>
+  // With a semester field, the form says it; the mail text starts lowercase ("winter semester 2026/27").
+  const semesterHint = useMemo(() => {
+    const fromForm = broadcastOnly ? memory?.state.rounds[0]?.semester : semester;
+    if (fromForm) return fromForm.charAt(0).toLowerCase() + fromForm.slice(1);
+    return (
       (!broadcastOnly && semesterFromArrivals(importedMentees.map((m) => m.arrivalDate))) ||
-      suggestSemester((broadcastOnly ? memory?.state : state)?.rounds[0]?.date ?? new Date()),
-    [broadcastOnly, importedMentees, memory, state],
-  );
+      suggestSemester((broadcastOnly ? memory?.state : state)?.rounds[0]?.date ?? new Date())
+    );
+  }, [broadcastOnly, importedMentees, memory, state, semester]);
   const steps: [Step, string][] = [[1, "Load"], [2, "Check matching"], [3, "Mails & result"], [4, "Broadcast"]];
   const roundTag = broadcastOnly ? "Broadcast" : roundReady ? roundLabel(ctx.roundIndex) : "";
   const enabled = (n: Step) => n === 1 || (n === 4 ? broadcastReady : !broadcastOnly && ready);
@@ -501,6 +514,7 @@ export function App() {
               setRoundMode(m);
               setAutoMain(false);
               setSinceChoice(undefined);
+              setSemesterChoice(undefined);
             }}
             memory={memory}
             onClearMemory={() => setMemory(null)}
@@ -518,6 +532,10 @@ export function App() {
             onSwapRoles={onSwapRoles}
             onMapping={onMapping}
             onSince={setSinceChoice}
+            semesters={semesters}
+            semester={semester}
+            semesterFromMain={!!mainSemester}
+            onSemester={setSemesterChoice}
             fieldValues={fieldValues}
             onFieldValue={(key, f) => setFieldValues({ ...fieldValues, [key]: f })}
             onNext={() => setStep(broadcastOnly ? 4 : 2)}

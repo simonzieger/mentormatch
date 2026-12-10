@@ -23,6 +23,12 @@ interface Props {
   onSwapRoles: () => void;
   onMapping: (role: Role, key: string, idx: number | null) => void;
   onSince: (d: Date | null) => void;
+  /** Semesters in a semester column (new form), newest first. Empty for forms without it. */
+  semesters: { value: string; count: number }[];
+  semester: string | null;
+  /** true in a late round: the semester comes from the main round. */
+  semesterFromMain?: boolean;
+  onSemester: (s: string | null) => void;
   fieldValues: Record<string, Field | "">;
   onFieldValue: (key: string, field: Field | "") => void;
   roundMode: RoundMode | null;
@@ -82,13 +88,13 @@ export function ImportStep(p: Props) {
           {p.roundMode === "broadcast"
             ? "Drop the newest result Excel here"
             : p.roundMode === "late"
-              ? "Drop both exports and the newest result Excel here"
-              : "Drop both BayernCollab exports here"}
+              ? "Drop the export and the newest result Excel here"
+              : "Drop the BayernCollab export here"}
         </strong>
         <span>
           {p.roundMode === "broadcast"
             ? "MentorMatch_date_time_….xlsx"
-            : `Mentor and mentee registrations from BayernCollab${p.roundMode === "late" ? " + MentorMatch_….xlsx" : ""}`}{" "}
+            : `The registration form (or the two old mentor and mentee exports)${p.roundMode === "late" ? " + MentorMatch_….xlsx" : ""}`}{" "}
           · or click to choose files
         </span>
       </label>
@@ -123,7 +129,7 @@ export function ImportStep(p: Props) {
         </div>
       )}
 
-      {(p.imports.mentor || p.imports.mentee) && <DateFilter {...p} />}
+      {(p.imports.mentor || p.imports.mentee) && (p.semesters.length ? <SemesterFilter {...p} /> : <DateFilter {...p} />)}
 
       <div class="actions">
         <button class="primary" disabled={!p.ready} onClick={p.onNext}>
@@ -160,7 +166,7 @@ function FileCard({ role, sheet, result, ...p }: Props & { role: Role; sheet?: S
       <div class="big">{result?.people.length ?? 0}</div>
       <div class="muted small">
         current {ROLE_NAME[role].toLowerCase()} of {sheet.rows.length} rows
-        {result && result.filteredByDate > 0 && <> · {result.filteredByDate} older ones hidden</>}
+        {result && result.filteredByDate > 0 && <> · {result.filteredByDate} {p.semesters.length ? "from other semesters" : "older ones"} hidden</>}
         {result && result.duplicates > 0 && <> · {result.duplicates} {result.duplicates > 1 ? "duplicates" : "duplicate"} (newest counts)</>}
       </div>
       <div class="chips">
@@ -221,9 +227,12 @@ function FileCard({ role, sheet, result, ...p }: Props & { role: Role; sheet?: S
         <button class="link" onClick={() => setOpen(!open || missing.length > 0)}>
           {open || missing.length ? "Hide columns" : "Check columns"}
         </button>
-        <button class="link" onClick={p.onSwapRoles} title="If the files were recognized the wrong way round">
-          Swap mentors ↔ mentees
-        </button>
+        {/* One export for both roles: the role column decides, swapping makes no sense. */}
+        {!sheet.fileName.includes(" · ") && (
+          <button class="link" onClick={p.onSwapRoles} title="If the files were recognized the wrong way round">
+            Swap mentors ↔ mentees
+          </button>
+        )}
       </div>
       {(open || missing.length > 0) && (
         <table class="mapping">
@@ -323,7 +332,7 @@ function RoundCard(p: Props) {
       )}
       {(p.roundMode === "late" || p.roundMode === "broadcast") && !st && (
         <div class="alert soft">
-          Drop the newest result Excel (<code>MentorMatch_date_time_….xlsx</code>) below{p.roundMode === "late" && ", together with both exports"}.
+          Drop the newest result Excel (<code>MentorMatch_date_time_….xlsx</code>) below{p.roundMode === "late" && ", together with the export"}.
           The newest file has the latest date and time in its name.
         </div>
       )}
@@ -392,6 +401,27 @@ function HobbyIdWarning(p: Props) {
     <div class="alert">
       <b>Hobbies cannot be compared:</b> for the {idSide}, the export has the hobbies only as internal IDs; for the others,
       as names. The matching still works, but without hobbies. Fix: use the same option list with fixed texts in both forms.
+    </div>
+  );
+}
+
+/** New form with a semester field: choose the semester instead of a date. */
+function SemesterFilter(p: Props) {
+  return (
+    <div class="card">
+      <h3>Semester</h3>
+      <p class="muted small">
+        The export has every registration ever made. Only registrations for this semester are used.
+        {p.semesterFromMain && <> Same as in the main round. People from earlier rounds always count.</>}
+      </p>
+      <div class="inline wrap">
+        <select value={p.semester ?? ""} onChange={(e) => p.onSemester((e.target as HTMLSelectElement).value || null)}>
+          {p.semesters.map((s) => (
+            <option value={s.value}>{s.value} ({s.count} registrations)</option>
+          ))}
+          <option value="">All semesters</option>
+        </select>
+      </div>
     </div>
   );
 }

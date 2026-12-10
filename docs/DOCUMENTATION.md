@@ -46,8 +46,8 @@ The app has three modes:
 
 | Mode | Input | Output |
 |---|---|---|
-| **Main round** | both exports | pairs, all mails, result Excel |
-| **Late round** | both exports + newest result Excel | new pairs, mails for changes only, result Excel |
+| **Main round** | the export (new form: one file; old forms: two files) | pairs, all mails, result Excel |
+| **Late round** | the export + newest result Excel | new pairs, mails for changes only, result Excel |
 | **Broadcast mail** | newest result Excel | personal mails to a chosen group |
 
 ---
@@ -85,6 +85,8 @@ Repairs for known export problems:
 - German long dates (`16. November 1999`), epoch milliseconds, Excel serial dates, ISO dates,
 - the ConfiForms comment prefix (`03. November 2017 10:02 Anonymous …`),
 - two columns with the same name (`Student status at TUM`): the values decide which is the study program and which the subject area.
+
+**New registration page** ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)): one export for both roles. The app finds the role column (*I register as*) and splits the rows into mentors and mentees (`splitByRole` in `importer.ts`). With a *Semester* column, the app filters by semester instead of by date; the semester of the main round is stored in the *Rounds* sheet and used in late rounds and in the mail texts.
 
 ### 4.2 Column mapping
 
@@ -196,7 +198,7 @@ The engine (`src/engine/`) is a dependency-free TypeScript library and can be us
 
 **Status** columns: Email · Role · First name · Last name · Field · Registered in · Status (matched / no match / withdrawn) · Partner (email) · Pair since · Last informed about (Match / No match / Partner withdrew) · Informed in · Withdrew in.
 
-**Rounds** columns: Round · Date · Registrations from · New mentees · New mentors · New pairs · Withdrawals.
+**Rounds** columns: Round · Date · Registrations from · Semester · New mentees · New mentors · New pairs · Withdrawals.
 
 The app reads these sheets by column name, so sorting rows or adding columns in Excel is fine. Do not rename the sheets *Status* and *Rounds*.
 

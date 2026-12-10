@@ -15,7 +15,7 @@ It is **one file**: `MentorMatch.html`. Double-click it. It opens in your browse
 
 ## Before you start
 
-- Download both exports from BayernCollab: **mentor registrations** and **mentee registrations** (Excel or CSV).
+- Export the registrations from BayernCollab (Excel or CSV): with the new registration page it is **one file** for mentors and mentees; with the old pages, two files (mentors, mentees).
 - For a late round or a broadcast mail: find the **newest result Excel** in the team folder.
 - First time? Click **Try it with demo data** and play through a round with invented people. Nothing is sent.
 
@@ -23,9 +23,9 @@ It is **one file**: `MentorMatch.html`. Double-click it. It opens in your browse
 
 ## Main round (once per semester, after the registration deadline)
 
-1. Open `MentorMatch.html` and drop both exports into the window. The app chooses **Main round** by itself.
+1. Open `MentorMatch.html` and drop the export(s) into the window. The app chooses **Main round** by itself.
 2. Check the box at the top: it says *Main round*. If it warns that a round was already saved in this browser, you probably want a late round instead.
-3. Check the date under **Use only current registrations**. The export contains all semesters; the app suggests the start of the current one.
+3. Check **Semester** (new form) or the date under **Use only current registrations** (old forms). The export contains all semesters; the app suggests the current one.
 4. If a yellow box appears (unknown subject area, possible duplicates), follow its instructions.
 5. **Continue to matching.** Click **Needs a look**: it lists only the pairs with a problem – another field (Math↔Informatics), a same-gender or German wish not met, a mentor who arrives 2+ weeks after the mentee, or a mentor over capacity. Often there is no better partner; then keep the pair. Each pair shows why it was made (green = in common, orange = problem).
    - **Click a pair** (or *Edit ›*). A panel opens with both people in detail:

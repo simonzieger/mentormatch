@@ -19,7 +19,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
 
         <h3>Main round – once, after the registration deadline</h3>
         <ol>
-          <li>Download both registration exports from BayernCollab (mentors and mentees) and drop them into the app.</li>
+          <li>Export the registrations from BayernCollab (one file with the new form, or the two old exports) and drop them into the app.</li>
           <li>Check the date under <i>Use only current registrations</i>. Follow any yellow hint.</li>
           <li>
             <b>Check matching:</b> click <i>Needs a look</i>. It lists only pairs with a problem (other field, a wish not met,

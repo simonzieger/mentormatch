@@ -175,3 +175,17 @@ describe("memory file format", () => {
     expect(sorted(back)).toEqual(sorted(main.state));
   });
 });
+
+describe("semester in the memory", () => {
+  it("stores the semester filter of a round and reads it back", () => {
+    const config = resolveConfig();
+    const rm = matchRound(null, [mentor("m1")], [mentee("e1")], config);
+    const mails = planMails(null, rm.ctx, rm.pairs, rm.activeMentors, rm.activeMentees);
+    const st = nextState(null, rm.ctx, [mentor("m1")], [mentee("e1")], rm.pairs, mails, null, new Date(), "Winter semester 2026/27");
+    const bytes = workbookBytes(buildWorkbook({
+      mentors: rm.activeMentors, mentees: rm.activeMentees, pairs: rm.pairs, unmatchedMentees: [], unmatchedMentors: [],
+      config, since: null, state: st, firstRound: rm.ctx.firstRound,
+    }));
+    expect(readState(bytes.buffer as ArrayBuffer)!.rounds[0].semester).toBe("Winter semester 2026/27");
+  });
+});

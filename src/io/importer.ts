@@ -199,6 +199,8 @@ export function toPeople<R extends Role>(
   fieldValues: Record<string, Field | ""> = {},
   /** Emails that are always kept, also if older than `since` (people from earlier rounds). */
   keep: Set<string> = new Set(),
+  /** Only rows of this semester (if the form has a semester field). Replaces the date filter. */
+  semester: string | null = null,
 ): ImportResult<R extends "mentor" ? Mentor : Mentee> {
   type P = R extends "mentor" ? Mentor : Mentee;
   const m = sheet.mapping;
@@ -217,7 +219,13 @@ export function toPeople<R extends Role>(
     const name = `${firstName} ${lastName}`.trim() || email || `Row ${i + 1}`;
     const registeredAt = normalizeDate(get("registeredAt"));
     if (registeredAt) allDates.push(registeredAt);
-    if (since && registeredAt && registeredAt < since && !keep.has(clean(get("email")).toLowerCase())) {
+    const kept = keep.has(clean(get("email")).toLowerCase());
+    if (semester && "semester" in m) {
+      if (fold(get("semester")) !== fold(semester) && !kept) {
+        filteredByDate++;
+        return;
+      }
+    } else if (since && registeredAt && registeredAt < since && !kept) {
       filteredByDate++;
       return;
     }
@@ -245,7 +253,7 @@ export function toPeople<R extends Role>(
       nationality: normalizeCountry(get("nationality")),
       field,
       studyProgram,
-      level: normalizeLevel(studyProgram),
+      level: normalizeLevel(get("level")) !== "unknown" ? normalizeLevel(get("level")) : normalizeLevel(studyProgram),
       languages: normalizeLanguages([get("language1"), get("language2"), get("language3")]),
       hobbies: normalizeHobbies([get("hobby1"), get("hobby2"), get("hobby3")]),
       comments: normalizeComment(get("comments")),
@@ -339,4 +347,77 @@ export function monthHistogram(dates: Date[]): { month: string; count: number; d
   return [...map.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([month, count]) => ({ month, count, date: new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1) }));
+}
+
+// ---------------------------------------------------------------- one form for both roles
+
+/** Header of the column that says "mentor" or "mentee" (one form for both roles). */
+const ROLE_ALIASES = ["i register as", "register as", "registration as", "participate as", "role"];
+
+/** Index of the role column, or -1. */
+export function roleColumn(headers: string[]): number {
+  const norm = headers.map(normHeader);
+  for (const alias of ROLE_ALIASES) {
+    const i = norm.findIndex((h) => h === alias || h.startsWith(alias + " "));
+    if (i >= 0) return i;
+  }
+  return -1;
+}
+
+const roleOf = (v: unknown): Role | null => {
+  const s = fold(v);
+  if (s.startsWith("mentee")) return "mentee";
+  if (s.startsWith("mentor")) return "mentor";
+  return s.includes("mentee") ? "mentee" : s.includes("mentor") ? "mentor" : null;
+};
+
+/**
+ * One export with mentors and mentees (new form with a role field) -> two sheets.
+ * Returns null if the file has no role column with mentor/mentee values.
+ */
+export function splitByRole(sheet: Sheet): Partial<Record<Role, Sheet>> | null {
+  const idx = roleColumn(sheet.headers);
+  if (idx < 0) return null;
+  const rows: Record<Role, unknown[][]> = { mentor: [], mentee: [] };
+  for (const r of sheet.rows) {
+    const role = roleOf(r[idx]);
+    if (role) rows[role].push(r);
+  }
+  if (!rows.mentor.length && !rows.mentee.length) return null;
+  const part = (role: Role): Sheet => {
+    const s: Sheet = { ...sheet, fileName: `${sheet.fileName} · ${role}s`, rows: rows[role], role, mapping: {} };
+    s.mapping = refineByContent(s, autoMap(sheet.headers, role));
+    return s;
+  };
+  return { mentor: part("mentor"), mentee: part("mentee") };
+}
+
+// ---------------------------------------------------------------- semesters
+
+/** Sort key of a semester text: "Winter semester 2026/27" > "Summer semester 2026". null if no year. */
+export function semesterKey(text: string): number | null {
+  const s = fold(text);
+  const y = s.match(/(19|20)\d\d/);
+  if (!y) return null;
+  const winter = /winter|\bws\b|wise/.test(s);
+  return Number(y[0]) * 2 + (winter ? 1 : 0);
+}
+
+/** Semesters in the semester column, newest first, with the number of rows. */
+export function semestersIn(sheets: (Sheet | undefined)[]): { value: string; count: number }[] {
+  const counts = new Map<string, { value: string; count: number }>();
+  for (const sh of sheets) {
+    if (!sh || !("semester" in sh.mapping)) continue;
+    for (const r of sh.rows) {
+      const v = clean(r[sh.mapping.semester]);
+      if (!v) continue;
+      const k = fold(v);
+      const c = counts.get(k) ?? { value: v, count: 0 };
+      c.count++;
+      counts.set(k, c);
+    }
+  }
+  return [...counts.values()]
+    .filter((c) => semesterKey(c.value) != null)
+    .sort((a, b) => semesterKey(b.value)! - semesterKey(a.value)!);
 }

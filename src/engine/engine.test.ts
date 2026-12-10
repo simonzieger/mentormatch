@@ -339,3 +339,10 @@ describe("mentors without a mentee", () => {
     expect(r.unmatchedMentorIds).toHaveLength(2);
   });
 });
+
+describe("languages from a dropdown", () => {
+  it("ignores 'Other'", async () => {
+    const { normalizeLanguages } = await import("./normalize");
+    expect(normalizeLanguages(["Spanish", "Other", "Persian"])).toEqual(["Spanish", "Persian"]);
+  });
+});
