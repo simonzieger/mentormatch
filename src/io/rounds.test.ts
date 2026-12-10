@@ -162,18 +162,16 @@ describe("rounds: edge cases", () => {
 });
 
 describe("memory file format", () => {
-  it("still reads result files with the older German headers", () => {
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
-      ["E-Mail", "Rolle", "Vorname", "Nachname", "Fach", "Angemeldet in", "Status", "Partner (E-Mail)", "Paar seit", "Informiert über", "Informiert in", "Abgesprungen in"],
-      ["m1", "Mentor", "A", "M", "Informatik", "Hauptrunde", "gematcht", "e1", "", "Match", "Hauptrunde", ""],
-      ["e1", "Mentee", "B", "E", "Informatik", "Hauptrunde", "gematcht", "m1", "Hauptrunde", "Match", "Hauptrunde", ""],
-      ["e2", "Mentee", "C", "E", "Informatik", "Nachzügler 1", "ohne Match", "", "", "Absage", "Nachzügler 1", ""],
-    ]), "Status");
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([["Runde", "Datum"], ["Hauptrunde", new Date(2026, 9, 1)], ["Nachzügler 1", new Date(2026, 9, 9)]]), "Runden");
-    const st = readState(new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer).buffer as ArrayBuffer)!;
-    expect(st.rounds.map((r) => r.index)).toEqual([0, 1]);
-    expect(st.pairs).toEqual([{ mentorEmail: "m1", menteeEmail: "e1", since: 0 }]);
-    expect(st.people.get("mentee:e2")).toMatchObject({ status: "unmatched", informed: "unmatched", firstRound: 1 });
+  it("reads back what it writes", () => {
+    const main = round(null, [mentor("m1"), mentor("m2")], [mentee("e1"), mentee("e2"), mentee("e3")]);
+    const bytes = workbookBytes(buildWorkbook({
+      mentors: main.activeMentors, mentees: main.activeMentees, pairs: main.pairs, unmatchedMentees: [], unmatchedMentors: [],
+      config: resolveConfig(), since: null, state: main.state, firstRound: main.ctx.firstRound,
+    }));
+    const back = readState(bytes.buffer as ArrayBuffer)!;
+    expect(back.rounds.map((r) => r.index)).toEqual([0]);
+    expect(back.pairs).toEqual(main.state.pairs);
+    const sorted = (st: MatchState) => [...st.people.entries()].sort(([a], [b]) => a.localeCompare(b));
+    expect(sorted(back)).toEqual(sorted(main.state));
   });
 });

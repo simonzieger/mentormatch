@@ -52,7 +52,7 @@ exports ─► importer.toPeople ─► rounds.prepareRound (+ memory) ─► ro
 
 These are decisions the whole process depends on. Changing one needs a very good reason and new tests.
 
-1. **Old result Excels must stay readable.** The memory is the sheets *Status* and *Rounds*, read by column name (`rounds.ts`). Add new columns only. Never rename or remove a column or a status text; if a text must change, keep the old one in the lookup maps (`OLD_HEADER`, `STATUS_OLD`, `INFORMED_OLD`).
+1. **Result Excels of the running semester must stay readable.** The memory is the sheets *Status* and *Rounds*, read by column name (`rounds.ts`). Once the tool is in use, add new columns only; never rename or remove a column or a status text during a semester. If a text must change, read the old and the new one (`col` and `parseName` in `rounds.ts`). Before the first real semester, the format can still change freely.
 2. **A person is identified by role + email (lowercase).** Names can repeat; emails must be unique. Duplicate emails: the newest row counts.
 3. **Missing is not withdrawn.** A person who is in the memory but not in the export keeps their pair and gets no mail. Only a withdrawal marked in the app ends a pair.
 4. **Mails only for changes.** `planMails` decides who gets a mail, based on what the memory says each person was told. Nobody may get the same news twice.
@@ -83,7 +83,7 @@ After the planned rework of the BayernCollab forms (see [form recommendations](F
 
 ## 5. Tests
 
-- `npm test` must pass before every commit. The tests cover normalization, scoring, the solver, rule order, all round scenarios, the memory format (including the old German one), mails, broadcast and the Outlook package.
+- `npm test` must pass before every commit. The tests cover normalization, scoring, the solver, rule order, all round scenarios, the memory format (write and read back), mails, broadcast and the Outlook package.
 - New logic gets a test next to its module (`*.test.ts`).
 - The UI has no automated tests. Check changes by hand with the demo data, in Chrome or Edge and in Safari.
 - The Outlook package (`io/outlook.ts`) can only be tested on Windows with classic Outlook (tested successfully in December 2026). After a change to it, test again with the app's **test mode**, so all mails go to your own address.
@@ -105,7 +105,7 @@ After the planned rework of the BayernCollab forms (see [form recommendations](F
 3. The workflow `.github/workflows/release.yml` runs the tests, builds the app and attaches `MentorMatch.html` and this guide to the release.
 4. If nothing is attached after a few minutes: *Actions → Attach MentorMatch.html to release → Run workflow* with the tag.
 
-Versions: patch (`1.0.1`) for fixes, minor (`1.1.0`) for new features, major (`2.0.0`) if old result Excels can no longer be read – which rule 1 should prevent.
+Versions: patch (`1.0.1`) for fixes, minor (`1.1.0`) for new features, major (`2.0.0`) if result Excels of an earlier version can no longer be read – never during a semester (rule 1).
 
 ---
 

@@ -198,7 +198,7 @@ The engine (`src/engine/`) is a dependency-free TypeScript library and can be us
 
 **Rounds** columns: Round · Date · Registrations from · New mentees · New mentors · New pairs · Withdrawals.
 
-The app reads these sheets by column name, so sorting rows or adding columns in Excel is fine. Do not rename the sheets *Status* and *Rounds*. Files written by the earlier German version are still read.
+The app reads these sheets by column name, so sorting rows or adding columns in Excel is fine. Do not rename the sheets *Status* and *Rounds*.
 
 ### 7.2 What happens in a late round
 
@@ -355,4 +355,4 @@ src/
 
 **Release:** on GitHub, *Releases → Draft a new release*, create a tag like `v1.0.0`, write what changed, *Publish*. The workflow `.github/workflows/release.yml` then runs the tests, builds the app and attaches `MentorMatch.html` to the release (takes about a minute). Colleagues download it from the release page. If the file does not appear (GitHub sometimes misses the event, e.g. during an Actions outage), open *Actions → Attach MentorMatch.html to release → Run workflow* and enter the tag.
 
-The tests cover normalization, scoring, the solver, priorities, all round scenarios (main round, single and batch late registrations, several late rounds, withdrawals on both sides, missing people, email changes, capacity changes, a round without changes), the memory format (also the older German one), broadcasts and the Outlook package.
+The tests cover normalization, scoring, the solver, priorities, all round scenarios (main round, single and batch late registrations, several late rounds, withdrawals on both sides, missing people, email changes, capacity changes, a round without changes), the memory format (write and read back), broadcasts and the Outlook package.

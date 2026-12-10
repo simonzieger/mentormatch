@@ -1,7 +1,7 @@
 /**
  * Registration rounds: main round + any number of late rounds.
  *
- * The result Excel is the memory of the app. Its sheets "Status" and "Runden"
+ * The result Excel is the memory of the app. Its sheets "Status" and "Rounds"
  * hold who registered when, who is matched with whom since which round,
  * who withdrew, and what each person was told by email.
  * A late round = new BayernCollab export + the newest result Excel.
@@ -61,21 +61,14 @@ export const roundLabel = (i: number) => (i === 0 ? "Main round" : `Late round $
 export const roundSlug = (i: number) => roundLabel(i).replace(/ /g, "-");
 const parseRound = (v: unknown): number => {
   const s = clean(v);
-  if (!s || /main|haupt/i.test(s)) return 0;
+  if (!s || /main/i.test(s)) return 0;
   return Number(s.match(/\d+/)?.[0] ?? 0);
 };
 export const STATUS_NAME: Record<Status, string> = { matched: "matched", unmatched: "no match", withdrawn: "withdrawn" };
 const INFORMED_NAME: Record<Informed, string> = { "": "", match: "Match", unmatched: "No match", partnerWithdrew: "Partner withdrew" };
-/** Older files were written with German texts. They are still read. */
-const STATUS_OLD: Record<Status, string> = { matched: "gematcht", unmatched: "ohne Match", withdrawn: "abgesprungen" };
-const INFORMED_OLD: Record<Informed, string> = { "": "", match: "Match", unmatched: "Absage", partnerWithdrew: "Partner abgesprungen" };
-const parseName = <T extends string>(maps: Record<T, string>[], v: unknown, fallback: T): T => {
+const parseName = <T extends string>(map: Record<T, string>, v: unknown, fallback: T): T => {
   const s = clean(v).toLowerCase();
-  for (const map of maps) {
-    const hit = (Object.keys(map) as T[]).find((k) => map[k].toLowerCase() === s);
-    if (hit !== undefined) return hit;
-  }
-  return fallback;
+  return (Object.keys(map) as T[]).find((k) => map[k].toLowerCase() === s) ?? fallback;
 };
 
 export const STATUS_SHEET = "Status";
@@ -85,16 +78,7 @@ const STATUS_HEADERS = [
   "Partner (email)", "Pair since", "Last informed about", "Informed in", "Withdrew in",
 ];
 const ROUNDS_HEADERS = ["Round", "Date", "Registrations from", "New mentees", "New mentors", "New pairs", "Withdrawals"];
-/** English header -> older German header. */
-const OLD_HEADER: Record<string, string> = {
-  Email: "E-Mail", Role: "Rolle", "First name": "Vorname", "Last name": "Nachname", Field: "Fach",
-  "Registered in": "Angemeldet in", "Partner (email)": "Partner (E-Mail)", "Pair since": "Paar seit",
-  "Last informed about": "Informiert über", "Informed in": "Informiert in", "Withdrew in": "Abgesprungen in",
-  Round: "Runde", Date: "Datum", "Registrations from": "Anmeldungen ab", "New mentees": "Neue Mentees",
-  "New mentors": "Neue Mentoren", "New pairs": "Neue Paare", Withdrawals: "Absprünge",
-};
-const col = (r: Record<string, unknown>, header: string): unknown =>
-  header in r ? r[header] : r[OLD_HEADER[header] ?? header];
+const col = (r: Record<string, unknown>, header: string): unknown => r[header];
 
 // ---------------------------------------------------------------- read
 
@@ -118,12 +102,12 @@ export function readState(data: ArrayBuffer): MatchState | null {
     if (!email) continue;
     const role: Role = /mentee/i.test(clean(col(r, "Role"))) ? "mentee" : "mentor";
     const partners = clean(col(r, "Partner (email)")).split(/[,;]\s*/).map((p) => p.trim().toLowerCase()).filter(Boolean);
-    const status = parseName<Status>([STATUS_NAME, STATUS_OLD], col(r, "Status"), "unmatched");
+    const status = parseName<Status>(STATUS_NAME, col(r, "Status"), "unmatched");
     people.set(`${role}:${email}`, {
       email, role, partners, status,
       firstName: clean(col(r, "First name")), lastName: clean(col(r, "Last name")), field: clean(col(r, "Field")),
       firstRound: parseRound(col(r, "Registered in")),
-      informed: parseName<Informed>([INFORMED_NAME, INFORMED_OLD], col(r, "Last informed about"), ""),
+      informed: parseName<Informed>(INFORMED_NAME, col(r, "Last informed about"), ""),
       informedRound: clean(col(r, "Informed in")) ? parseRound(col(r, "Informed in")) : null,
       withdrawnRound: clean(col(r, "Withdrew in")) ? parseRound(col(r, "Withdrew in")) : null,
     });
@@ -133,7 +117,7 @@ export function readState(data: ArrayBuffer): MatchState | null {
   }
 
   const rounds: RoundInfo[] = [];
-  const rs = wb.Sheets[ROUNDS_SHEET] ?? wb.Sheets["Runden"];
+  const rs = wb.Sheets[ROUNDS_SHEET];
   if (rs) {
     for (const r of XLSX.utils.sheet_to_json<Record<string, unknown>>(rs, { raw: true, defval: "" })) {
       if (!clean(col(r, "Round"))) continue;
@@ -236,10 +220,9 @@ export function prepareRound(
   return { roundIndex, firstRound, withdrawn, missing, fixedPairs, endedPairs, newMentors, newMentees, ghostMentors, ghostMentees };
 }
 
-/** Field text in the Status sheet -> field (English and older German texts). */
+/** Field text in the Status sheet -> field. */
 export const FIELD_FROM_TEXT: Record<string, Field> = {
   Informatics: "informatics", Mathematics: "mathematics", ECE: "ece",
-  Informatik: "informatics", Mathematik: "mathematics",
 };
 
 /** A person rebuilt from the memory (only what is needed to keep a pair and write mails). */
