@@ -2,7 +2,7 @@
  * Reads the Confluence/ConfiForms Excel export (xlsx, xls, csv, html table)
  * and turns rows into Mentor / Mentee objects.
  */
-import { FORM_HOBBIES, FORM_LANGUAGES, FORM_PROGRAM_FIELD, FORM_STUDY_PROGRAMS, ROLE_BY_LABEL, optionId } from "./formSpec";
+import { FORM_HOBBIES, FORM_HOBBY_LABELS, FORM_LANGUAGES, FORM_PROGRAM_FIELD, FORM_STUDY_PROGRAMS, ROLE_BY_LABEL, optionId } from "./formSpec";
 import * as XLSX from "xlsx-js-style";
 import {
   clean,
@@ -361,7 +361,11 @@ export function monthHistogram(dates: Date[]): { month: string; count: number; d
 
 /** Hobbies, languages and study programs of the new form by their option id ("board-games-chess-card-games"). */
 const FORM_LABEL_BY_ID = new Map(
-  [...FORM_HOBBIES, ...FORM_LANGUAGES, ...FORM_STUDY_PROGRAMS].map((label) => [optionId(label), label] as const),
+  [
+    ...[...FORM_HOBBIES, ...FORM_LANGUAGES, ...FORM_STUDY_PROGRAMS].map((label) => [optionId(label), label] as const),
+    // The form shows hobbies as "Sports – football / soccer"; the matching and the mails use the hobby alone.
+    ...[...FORM_HOBBY_LABELS].map(([hobby, label]) => [label.toLowerCase(), hobby] as const),
+  ],
 );
 /** If ConfiForms exports option ids instead of labels: back to the label. Other values stay. */
 export const fromFormId = (v: unknown): unknown => (typeof v === "string" && FORM_LABEL_BY_ID.get(v.trim().toLowerCase())) || v;

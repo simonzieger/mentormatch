@@ -18,8 +18,8 @@ The app still reads the two old exports, so nothing breaks during the change.
 | Flow | one long form | five steps in panels; each step appears when the one before is answered (see *Rules*) |
 | Page text | long text above the form | short intro, *How it works* in three steps, details in expandable sections |
 | Semester | only in the text | set automatically for each entry (not shown in the form) – the app filters by it, no more guessing by date |
-| Hobbies | mentors: data page, mentees: fixed list | one fixed list for both (the old mentee list) |
-| Languages | data page (exported as IDs) | one fixed list for both |
+| Hobbies | mentors: data page, mentees: fixed list | one list for both: the old mentee list plus cycling, cricket/handball/hockey/rugby, skating, writing; grouped by the interest areas the matching uses |
+| Languages | data page (exported as IDs) | one searchable list for both, A–Z |
 | Birth date | full date | not asked (less personal data; the age rule of the app then has no effect) |
 | Subject area | own question | own question, as before (it decides MINGA, Buddy or MIX) |
 | Study program | both roles | mentors only, from the TUM list or *Other program*; mentees are not asked |
@@ -65,8 +65,8 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 | `email` | Email | text, checked | both | yes |
 | `nationality` | Nationality | country list (data page) | both | yes |
 | `subjectArea` | Subject area affiliation | select: Informatics · Mathematics · ECE | both | yes |
-| `language1–3` | Language 1–3 | select (fixed list) | both | no |
-| `hobby1–3` | Hobby 1–3 | select (old mentee list) | both | hobby 1 |
+| `language1–3` | Language 1–3 | searchable select, 84 languages A–Z (no English: everybody speaks it) | both | no |
+| `hobby1–3` | Hobby 1–3 | searchable select, 46 hobbies grouped by area (“Sports – football / soccer”) | both | hobby 1 |
 | `studyProgram` | TUM study program | searchable select (TUM programs and *Other program*) | mentor | – |
 | `germanSkills` | German skills | yes / no | mentor | – |
 | `capacity` | Mentoring capacities | 1 · 2 · 3 | mentor | – |

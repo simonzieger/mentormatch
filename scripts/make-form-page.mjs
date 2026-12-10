@@ -117,9 +117,9 @@ ${panel("cfstepmentor", "3 · Helping as a mentor", `<p>As a mentor, you help on
 ${rows(ROLE_FIELDS("mentor"))}`)}
 ${panel("cfstepmentee", "3 · Your start at TUM", `<p>As a mentee, you get a TUM student of your subject area who helps you during your first weeks in Munich.</p>
 ${rows(ROLE_FIELDS("mentee"))}`)}
-${panel("cfstepmatch", "4 · What you would like to share", `<p>Languages you would like to speak with your match, most important first. Everybody speaks English, so you do not need to list it. All optional.</p>
+${panel("cfstepmatch", "4 · What you would like to share", `<p>Languages you would like to speak with your match, most important first – type to search. Everybody speaks English, so you do not need to list it. All optional.</p>
 ${rows(["language1", "language2", "language3"])}
-<p>Up to three hobbies or interests you would like to share in Munich, most important first (at least one). Programming and the like are not listed – you will have plenty of that anyway.</p>
+<p>Up to three hobbies or interests you would like to share in Munich, most important first (at least one). They are grouped by area – Sports, Outdoors, Culture, Creative, Games, Social – and you can type to search. Programming and the like are not listed: you will have plenty of that anyway.</p>
 ${rows(["hobby1", "hobby2", "hobby3"])}
 ${rows(["wantsSameGender"])}`)}
 ${panel("cfstepfinish", "5 · Almost done", `${rows(["comments"])}

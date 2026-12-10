@@ -7,6 +7,7 @@
  */
 
 import type { Field } from "../engine/types";
+import { HOBBY_GROUPS } from "../engine/normalize.ts";
 
 export type FormFieldType = "text" | "radio" | "select" | "select2" | "smartselect2" | "date" | "datetime" | "textarea" | "checkbox";
 export type FormFor = "both" | "mentor" | "mentee";
@@ -35,27 +36,24 @@ export const optionId = (label: string) =>
   label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const withIds = (labels: string[]): [string, string][] => labels.map((l) => [optionId(l), l]);
 
+/** Languages, A–Z. A searchable list in the form, so a long list is fine. English is not listed: everybody speaks it. */
 export const FORM_LANGUAGES = [
-  "Arabic", "Bengali", "Bulgarian", "Catalan", "Chinese", "Croatian", "Czech", "Danish", "Dutch", "Finnish", "French",
-  "German", "Greek", "Hebrew", "Hindi", "Hungarian", "Indonesian", "Italian", "Japanese", "Korean", "Malay", "Marathi",
-  "Norwegian", "Persian", "Polish", "Portuguese", "Romanian", "Russian", "Serbian", "Slovak", "Spanish", "Swahili",
-  "Swedish", "Tamil", "Telugu", "Thai", "Turkish", "Ukrainian", "Urdu", "Vietnamese", "Other",
+  "Afrikaans", "Albanian", "Amharic", "Arabic", "Armenian", "Azerbaijani", "Basque", "Belarusian", "Bengali", "Bosnian", "Bulgarian",
+  "Burmese", "Cantonese", "Catalan", "Chinese (Mandarin)", "Croatian", "Czech", "Danish", "Dutch", "Estonian", "Filipino", "Finnish",
+  "French", "Galician", "Georgian", "German", "Greek", "Gujarati", "Hausa", "Hebrew", "Hindi", "Hungarian", "Icelandic", "Igbo",
+  "Indonesian", "Irish", "Italian", "Japanese", "Kannada", "Kazakh", "Khmer", "Korean", "Kurdish", "Kyrgyz", "Lao", "Latvian",
+  "Lithuanian", "Luxembourgish", "Macedonian", "Malay", "Malayalam", "Maltese", "Marathi", "Mongolian", "Nepali", "Norwegian",
+  "Pashto", "Persian", "Polish", "Portuguese", "Punjabi", "Romanian", "Russian", "Serbian", "Sinhala", "Slovak", "Slovenian",
+  "Somali", "Spanish", "Swahili", "Swedish", "Tajik", "Tamil", "Telugu", "Thai", "Tigrinya", "Turkish", "Turkmen", "Ukrainian",
+  "Urdu", "Uzbek", "Vietnamese", "Welsh", "Yoruba",
 ];
 
 /** The hobby list of the old mentee form (mentors had a separate list on a data page). */
-export const FORM_HOBBIES = [
-  "adventure sports / rafting / paintball / paragliding", "astronomy", "athletics / gymnastics / calisthenics",
-  "badminton / tennis / table tennis / squash", "board games / chess / card games", "cinema / movies / series",
-  "classical concerts / jazz / opera", "climbing / bouldering", "collecting / numismatics / philately", "comics / anime / manga",
-  "computer / video games", "cooking / baking / food", "dancing", "fitness / gym / bodybuilding / crossfit", "football / soccer",
-  "hiking / trekking / backpacking / mountaineering / camping", "knitting / crochet / fashion / sewing / crafts / DIY",
-  "learning languages / cultures / TalkTUM Language Café", "listening to music / concerts", "martial arts",
-  "museums / history / art / architecture", "nature / picnics / botanics", "other sports", "painting / sketching / drawing / calligraphy",
-  "partying / going out / clubbing / nightlife / bars", "photography", "playing an instrument / making music / playing in a band",
-  "politics / philosophy / debating", "reading / poetry", "role playing", "running / jogging", "singing / choir",
-  "skiing / snowboarding / winter sports", "swimming / water sports", "theater / drama / acting", "travelling / tourism / sightseeing / city trips",
-  "volleyball / beach volleyball / basketball", "volunteering", "watching sports", "yoga / meditation",
-];
+/** Hobbies, grouped by interest area (the same areas the matching uses), A–Z inside an area. */
+export const FORM_HOBBIES = HOBBY_GROUPS.flatMap(([, list]) => list);
+/** Option label in the form: area first, so related hobbies stand together and the search finds "sports". */
+const hobbyLabel = (area: string, h: string) => `${area} – ${h}`;
+export const FORM_HOBBY_LABELS = new Map(HOBBY_GROUPS.flatMap(([area, list]) => list.map((h) => [h, hobbyLabel(area, h)] as [string, string])));
 
 /**
  * TUM study programs and the field of each. The form asks mentors for their program (not mentees);
@@ -91,7 +89,7 @@ const COUNTRIES = "[72349463|countryformdatapage|countrydatapage|true|false|]";
 
 const yesNo: [string, string][] = [["yes", "yes"], ["no", "no"]];
 const languages = withIds(FORM_LANGUAGES);
-const hobbies = withIds(FORM_HOBBIES);
+const hobbies: [string, string][] = FORM_HOBBIES.map((h) => [optionId(h), FORM_HOBBY_LABELS.get(h)!]);
 
 export const FORM_FIELDS: FormField[] = [
   // ---- for everybody
@@ -114,12 +112,12 @@ export const FORM_FIELDS: FormField[] = [
   { name: "subjectArea", label: "Subject area affiliation", type: "select", for: "both", required: true, options: [
     ["informatics", "Informatics (Computer Science)"], ["mathematics", "Mathematics"], ["ece", "Electrical and Computer Engineering"],
   ], description: "Please indicate your field of study, so that you will be matched with the appropriate program." },
-  { name: "language1", label: "Language 1", type: "select", for: "both", options: languages },
-  { name: "language2", label: "Language 2", type: "select", for: "both", options: languages },
-  { name: "language3", label: "Language 3", type: "select", for: "both", options: languages },
-  { name: "hobby1", label: "Hobby 1", type: "select", for: "both", required: true, options: hobbies },
-  { name: "hobby2", label: "Hobby 2", type: "select", for: "both", options: hobbies },
-  { name: "hobby3", label: "Hobby 3", type: "select", for: "both", options: hobbies },
+  { name: "language1", label: "Language 1", type: "select2", for: "both", options: languages },
+  { name: "language2", label: "Language 2", type: "select2", for: "both", options: languages },
+  { name: "language3", label: "Language 3", type: "select2", for: "both", options: languages },
+  { name: "hobby1", label: "Hobby 1", type: "select2", for: "both", required: true, options: hobbies },
+  { name: "hobby2", label: "Hobby 2", type: "select2", for: "both", options: hobbies },
+  { name: "hobby3", label: "Hobby 3", type: "select2", for: "both", options: hobbies },
   // ---- only for mentors (shown when "I register as" is Mentor)
   { name: "studyProgram", label: "TUM study program", type: "select2", for: "mentor", options: withIds(FORM_STUDY_PROGRAMS),
     description: "The program you are enrolled in now." },

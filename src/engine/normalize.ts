@@ -204,7 +204,7 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   franzosisch: "French", french: "French", francais: "French", fr: "French",
   italienisch: "Italian", italian: "Italian", italiano: "Italian", it: "Italian",
   portugiesisch: "Portuguese", portuguese: "Portuguese", portugues: "Portuguese", pt: "Portuguese",
-  chinesisch: "Chinese", chinese: "Chinese", mandarin: "Chinese", "mandarin chinese": "Chinese", 中文: "Chinese", 普通话: "Chinese", zh: "Chinese",
+  chinesisch: "Chinese", chinese: "Chinese", "chinese (mandarin)": "Chinese", mandarin: "Chinese", "mandarin chinese": "Chinese", 中文: "Chinese", 普通话: "Chinese", zh: "Chinese",
   kantonesisch: "Cantonese", cantonese: "Cantonese",
   japanisch: "Japanese", japanese: "Japanese", 日本語: "Japanese", ja: "Japanese",
   koreanisch: "Korean", korean: "Korean", 한국어: "Korean", ko: "Korean",
@@ -275,14 +275,44 @@ export function normalizeLanguages(values: unknown[]): string[] {
 // ---------------------------------------------------------------- hobbies
 
 /**
- * Coarse interest areas. Two different hobbies from the same area
+ * The hobbies of the registration form, by interest area (src/io/formSpec.ts builds its list from this).
+ * Two different hobbies from the same area still give a few points ("both like sports").
+ */
+export const HOBBY_GROUPS: [string, string[]][] = [
+  ["Sports", [
+    "athletics / gymnastics / calisthenics", "badminton / tennis / table tennis / squash", "cricket / handball / hockey / rugby", "dancing",
+    "fitness / gym / bodybuilding / crossfit", "football / soccer", "martial arts", "running / jogging", "skating / skateboarding / ice skating",
+    "swimming / water sports", "volleyball / beach volleyball / basketball", "watching sports", "yoga / meditation", "other sports",
+  ]],
+  ["Outdoors", [
+    "adventure sports / rafting / paintball / paragliding", "climbing / bouldering", "cycling / mountain biking",
+    "hiking / trekking / backpacking / mountaineering / camping", "nature / picnics / botanics", "skiing / snowboarding / winter sports",
+  ]],
+  ["Culture", [
+    "astronomy", "cinema / movies / series", "classical concerts / jazz / opera", "listening to music / concerts",
+    "museums / history / art / architecture", "reading / poetry", "theater / drama / acting",
+  ]],
+  ["Creative", [
+    "knitting / crochet / fashion / sewing / crafts / DIY", "painting / sketching / drawing / calligraphy", "photography",
+    "playing an instrument / making music / playing in a band", "singing / choir", "writing / blogging",
+  ]],
+  ["Games", ["board games / chess / card games", "collecting / numismatics / philately", "comics / anime / manga", "computer / video games", "role playing"]],
+  ["Social", [
+    "cooking / baking / food", "learning languages / cultures / TalkTUM Language Café", "partying / going out / clubbing / nightlife / bars",
+    "politics / philosophy / debating", "travelling / tourism / sightseeing / city trips", "volunteering",
+  ]],
+];
+const HOBBY_AREA_OF = new Map(HOBBY_GROUPS.flatMap(([area, list]) => list.map((h) => [fold(h), area.toLowerCase()] as [string, string])));
+
+/**
+ * Coarse interest areas of older lists. Two different hobbies from the same area
  * still give a few points ("both like sports").
  */
 const HOBBY_AREAS: [RegExp, string][] = [
-  [/hiking|adventure|nature|picnic|ski|snowboard|winter sport|climbing|boulder/, "outdoors"],
-  [/athletics|badminton|tennis|fitness|gym|football|soccer|martial|other sports|running|jogging|swimming|water sport|volleyball|basketball|watching sports|dancing|yoga/, "sports"],
-  [/classical|jazz|opera|museum|history|art|theater|theatre|drama|cinema|movie|series|listening to music|concert|reading|poetry|astronomy/, "culture"],
-  [/painting|sketch|drawing|calligraph|knitting|crochet|fashion|sewing|craft|diy|origami|photograph|instrument|singing|choir|composing/, "creative"],
+  [/hiking|adventure|nature|picnic|ski|snowboard|winter sport|climbing|boulder|cycling|biking/, "outdoors"],
+  [/athletics|badminton|tennis|fitness|gym|football|soccer|martial|other sports|running|jogging|swimming|water sport|volleyball|basketball|watching sports|dancing|yoga|cricket|handball|hockey|rugby|skating/, "sports"],
+  [/classical|jazz|opera|museum|history|\bart\b|theater|theatre|drama|cinema|movie|series|listening to music|concert|reading|poetry|astronomy/, "culture"],
+  [/painting|sketch|drawing|calligraph|knitting|crochet|fashion|sewing|craft|diy|origami|photograph|instrument|singing|choir|composing|writing|blog/, "creative"],
   [/board game|chess|card game|computer|video game|comic|anime|manga|role playing|collecting/, "games"],
   [/party|going out|clubbing|nightlife|bars|travel|tourism|sightseeing|languages|cultures|intercultural|volunteer|politics|philosophy|debat|cooking|baking|food/, "social"],
 ];
@@ -294,6 +324,8 @@ export function hobbyKey(h: unknown): string {
 export function hobbyArea(h: unknown): string | null {
   const s = fold(h);
   if (!s) return null;
+  const known = HOBBY_AREA_OF.get(s);
+  if (known) return known;
   for (const [re, area] of HOBBY_AREAS) if (re.test(s)) return area;
   return null;
 }

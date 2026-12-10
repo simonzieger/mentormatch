@@ -303,3 +303,17 @@ describe("new form: export with field names and option ids", () => {
     }
   });
 });
+
+describe("hobby and language lists of the new form", () => {
+  it("reads the grouped hobby labels as plain hobbies, with their area", async () => {
+    const { FORM_HOBBY_LABELS, FORM_LANGUAGES } = await import("./formSpec");
+    const { fromFormId } = await import("./importer");
+    const { hobbyArea, normalizeLanguages } = await import("../engine/normalize");
+    expect(fromFormId("Sports – football / soccer")).toBe("football / soccer");
+    expect(fromFormId("football-soccer")).toBe("football / soccer");
+    for (const [hobby, label] of FORM_HOBBY_LABELS) expect(hobbyArea(hobby)).toBe(label.split(" – ")[0].toLowerCase());
+    expect(hobbyArea("partying / going out")).toBe("social"); // not "culture" because of "art"
+    expect(normalizeLanguages(["Chinese (Mandarin)", "Kannada"])).toEqual(["Chinese", "Kannada"]);
+    expect(new Set(FORM_LANGUAGES).size).toBe(FORM_LANGUAGES.length);
+  });
+});

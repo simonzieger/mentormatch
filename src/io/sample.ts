@@ -1,5 +1,5 @@
 // With the .ts ending, so that the Node scripts (npm run sample) can load this file directly.
-import { FORM_FIELDS, FORM_HOBBIES, FORM_STUDY_PROGRAMS } from "./formSpec.ts";
+import { FORM_FIELDS, FORM_HOBBIES, FORM_HOBBY_LABELS, FORM_STUDY_PROGRAMS } from "./formSpec.ts";
 /**
  * Fake demo data in the shape of the Confluence export.
  * All people are invented; emails use the reserved example.org domain.
@@ -214,7 +214,8 @@ export const FORM_SAME_GENDER = { yes: formLabel("wantsSameGender", "yes"), no: 
 /** Hobby of the old demo -> hobby of the new form (same first word). */
 const formHobby = (h: unknown) => {
   const first = String(h).split("/")[0].trim().toLowerCase();
-  return h ? FORM_HOBBIES.find((x) => x.toLowerCase().startsWith(first)) ?? "" : "";
+  const hobby = h ? FORM_HOBBIES.find((x) => x.toLowerCase().startsWith(first)) : undefined;
+  return hobby ? FORM_HOBBY_LABELS.get(hobby)! : ""; // as the form exports it
 };
 
 /** The demo data as an export of the new form: one file, a role column and a semester column. */
