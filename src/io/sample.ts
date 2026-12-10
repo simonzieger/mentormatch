@@ -214,7 +214,7 @@ export const FORM_SAME_GENDER = { yes: formLabel("wantsSameGender", "yes"), no: 
 /** Hobby of the old demo -> hobby of the new form (same first word). */
 const formHobby = (h: unknown) => {
   const first = String(h).split("/")[0].trim().toLowerCase();
-  return FORM_HOBBIES.find((x) => x.toLowerCase().startsWith(first)) ?? "";
+  return h ? FORM_HOBBIES.find((x) => x.toLowerCase().startsWith(first)) ?? "" : "";
 };
 
 /** The demo data as an export of the new form: one file, a role column and a semester column. */
@@ -225,28 +225,27 @@ export function makeFormSample(opts: { late?: boolean } = {}): unknown[][] {
     const t = String(v).toLowerCase();
     return t.includes("electrical") ? FORM_SUBJECT.ece : t.includes("math") ? FORM_SUBJECT.mathematics : FORM_SUBJECT.informatics;
   };
-  const levelOf = (program: unknown) => {
-    const p = String(program).toLowerCase();
-    return p.startsWith("bsc") ? "Bachelor" : p.includes("exchange") ? "Exchange" : "Master";
-  };
   const yearOf = (v: unknown) => (v instanceof Date ? v.getFullYear() : Number(String(v).slice(-4)));
+  const genderOf = (v: unknown) => (String(v).startsWith("inter") ? "inter / diverse" : v);
+  // One row as {field name: value}, then in the column order of the form.
+  const row = (created: unknown, values: Record<string, unknown>) => [created, ...FORM_FIELDS.map((f) => values[f.name] ?? "")];
   const rows: unknown[][] = [];
-  const CONSENT = formLabel("consent", "agree");
   for (const r of s.mentors.slice(1)) {
-    rows.push([
-      r[0], FORM_ROLE.mentor, semesterOf(r[0]), subjectOf(r[8]), r[1], r[2], r[5], r[3], yearOf(r[4]),
-      r[6], r[7], levelOf(r[7]), r[10], r[11], r[12], formHobby(r[14]), formHobby(r[15]), formHobby(r[16]),
-      r[9], r[17], r[18], r[13],
-      "", "", "", "", "", r[19], CONSENT,
-    ]);
+    rows.push(row(r[0], {
+      role: FORM_ROLE.mentor, semester: semesterOf(r[0]), firstName: r[1], lastName: r[2], gender: genderOf(r[3]), birthYear: yearOf(r[4]),
+      email: r[5], nationality: r[6], studyProgram: r[7], subjectArea: subjectOf(r[8]),
+      language1: r[10], language2: r[11], language3: r[12], hobby1: formHobby(r[14]), hobby2: formHobby(r[15]), hobby3: formHobby(r[16]),
+      germanSkills: r[9], capacity: r[17], availableFrom: r[18], preferredCountry: r[13], comments: r[19], commitment: "true", consent: "true",
+    }));
   }
   for (const r of s.mentees.slice(1)) {
-    rows.push([
-      r[0], FORM_ROLE.mentee, semesterOf(r[0]), subjectOf(r[10]), r[1], r[2], r[5], r[3], yearOf(r[4]),
-      r[6], r[9], levelOf(r[9]), r[11], r[12], r[13], formHobby(r[15]), formHobby(r[16]), formHobby(r[17]),
-      "", "", "", "",
-      r[7], r[8], r[18], r[14], String(r[19]).startsWith("yes") ? FORM_SAME_GENDER.yes : FORM_SAME_GENDER.no, r[20], CONSENT,
-    ]);
+    rows.push(row(r[0], {
+      role: FORM_ROLE.mentee, semester: semesterOf(r[0]), firstName: r[1], lastName: r[2], gender: genderOf(r[3]), birthYear: yearOf(r[4]),
+      email: r[5], nationality: r[6], studyProgram: r[9], subjectArea: subjectOf(r[10]),
+      language1: r[11], language2: r[12], language3: r[13], hobby1: formHobby(r[15]), hobby2: formHobby(r[16]), hobby3: formHobby(r[17]),
+      homeCountry: r[7], homeUniversity: r[8], arrivalDate: r[18], wantsGermanSpeaker: r[14],
+      wantsSameGender: String(r[19]).startsWith("yes") ? FORM_SAME_GENDER.yes : FORM_SAME_GENDER.no, comments: r[20], commitment: "true", consent: "true",
+    }));
   }
   rows.sort((a, b) => (a[0] as Date).getTime() - (b[0] as Date).getTime());
   return [FORM_HEADERS, ...rows];

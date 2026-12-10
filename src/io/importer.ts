@@ -2,7 +2,7 @@
  * Reads the Confluence/ConfiForms Excel export (xlsx, xls, csv, html table)
  * and turns rows into Mentor / Mentee objects.
  */
-import { FORM_HOBBIES, FORM_LANGUAGES, optionId } from "./formSpec";
+import { FORM_HOBBIES, FORM_LANGUAGES, FORM_STUDY_PROGRAMS, optionId } from "./formSpec";
 import * as XLSX from "xlsx-js-style";
 import {
   clean,
@@ -234,7 +234,7 @@ export function toPeople<R extends Role>(
       issues.push({ row: i + 1, name, message: "No valid email – row skipped" });
       return;
     }
-    const studyProgram = clean(get("studyProgram"));
+    const studyProgram = clean(fromFormId(get("studyProgram")));
     const key = fieldKey(get("subjectArea"), studyProgram);
     const field = normalizeField(get("subjectArea"), studyProgram) ?? (fieldValues[key] || null);
     if (!normalizeField(get("subjectArea"), studyProgram)) {
@@ -352,9 +352,9 @@ export function monthHistogram(dates: Date[]): { month: string; count: number; d
 
 // ---------------------------------------------------------------- option ids of the new form
 
-/** Hobbies and languages of the new form by their option id ("board-games-chess-card-games"). */
+/** Hobbies, languages and study programs of the new form by their option id ("board-games-chess-card-games"). */
 const FORM_LABEL_BY_ID = new Map(
-  [...FORM_HOBBIES, ...FORM_LANGUAGES].map((label) => [optionId(label), label] as const),
+  [...FORM_HOBBIES, ...FORM_LANGUAGES, ...FORM_STUDY_PROGRAMS].map((label) => [optionId(label), label] as const),
 );
 /** If ConfiForms exports option ids instead of labels: back to the label. Other values stay. */
 export const fromFormId = (v: unknown): unknown => (typeof v === "string" && FORM_LABEL_BY_ID.get(v.trim().toLowerCase())) || v;
