@@ -9,6 +9,8 @@ import {
   emlZip,
   mailtoUrl,
   semesterDiffers,
+  looksLikeEmail,
+  toTestAddress,
   type Draft,
   type MailSettings,
   type TemplateKind,
@@ -36,6 +38,9 @@ interface Props {
   onMailsOut: () => void;
   /** Semester that fits the date of the main round. */
   semesterHint: string;
+  /** Test mode: every mail goes to this address ("" = off). */
+  testTo: string;
+  onTestTo: (address: string) => void;
 }
 
 const KIND_NAME: Record<TemplateKind, string> = {
@@ -69,11 +74,14 @@ export function ExportStep(p: Props) {
 
   const drafts = useMemo(
     () =>
-      buildDrafts(
-        p.mail, p.mentors, p.mentees, p.plan.newPairs,
-        p.plan.unmatchedMenteeIds, p.plan.unmatchedMentorIds, p.plan.lostPartner,
-      ).filter((d) => include[d.kind]),
-    [p.mail, p.mentors, p.mentees, p.plan, include],
+      toTestAddress(
+        buildDrafts(
+          p.mail, p.mentors, p.mentees, p.plan.newPairs,
+          p.plan.unmatchedMenteeIds, p.plan.unmatchedMentorIds, p.plan.lostPartner,
+        ).filter((d) => include[d.kind]),
+        p.testTo,
+      ),
+    [p.mail, p.mentors, p.mentees, p.plan, include, p.testTo],
   );
   const round = roundLabel(p.roundIndex);
   const stamp = () => `${today()}_${nowTime()}`;
@@ -98,7 +106,8 @@ export function ExportStep(p: Props) {
   const sample = drafts.find((d) => d.kind === kind);
   const summary = ROUND_KINDS.filter((k) => counts(k) > 0).map((k) => KIND_COUNT[k](counts(k)));
   const onPackage = () => {
-    download(`MentorMatch-Outlook_${roundSlug(p.roundIndex)}_${stamp()}.zip`, outlookPackage(drafts, `MentorMatch ${round} ${today()} ${nowTime()}`), "application/zip");
+    const test = p.testTo ? "TEST " : "";
+    download(`MentorMatch-Outlook_${test ? "TEST_" : ""}${roundSlug(p.roundIndex)}_${stamp()}.zip`, outlookPackage(drafts, `${test}MentorMatch ${round} ${today()} ${nowTime()}`), "application/zip");
     p.onMailsOut();
   };
   const onEml = () => {
@@ -108,6 +117,7 @@ export function ExportStep(p: Props) {
 
   return (
     <section class="step">
+      <TestModeBar testTo={p.testTo} onTestTo={p.onTestTo} />
       <div class="card finish">
         <h3>Finish the {round} in two steps</h3>
         <p class="muted small">
@@ -155,6 +165,12 @@ export function ExportStep(p: Props) {
                 round needs the <b>newest</b> file. Every save is a new version with date and time in the name – keep all
                 versions in one team folder.
               </p>
+              {p.testTo && (
+                <p class="small warn-text">
+                  ⚠ Test mode: this Excel says the mails were sent. Do not use it as the memory of a real round. Its name ends with
+                  “_TEST”.
+                </p>
+              )}
               {drafts.length > 0 && !p.mailsOut && (
                 <p class="small warn-text">⚠ The mails of this round are not sent yet. The Excel records them as sent.</p>
               )}
@@ -300,6 +316,50 @@ export function SemesterCheck({ mail, onMail, hint }: { mail: MailSettings; onMa
       <b>Right semester?</b> The mails name the <b>{mail.semester || "(empty)"}</b>, but this round fits the <b>{hint}</b>.{" "}
       <button class="small-btn" onClick={() => onMail({ ...mail, semester: hint })}>Use “{hint}”</button>
       <span class="muted small"> · or change it under <i>Edit templates & sender</i>.</span>
+    </div>
+  );
+}
+
+/**
+ * Test mode: send every mail to your own address first, with real data.
+ * Only for this browser tab – after a reload it is off again, so it cannot be forgotten.
+ */
+export function TestModeBar({ testTo, onTestTo }: { testTo: string; onTestTo: (a: string) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(testTo);
+  if (!testTo && !editing) {
+    return (
+      <p class="small muted test-off">
+        Want to try it first with real data? <button class="link small" onClick={() => setEditing(true)}>Test mode</button> sends
+        every mail to your own address instead of the participants.
+      </p>
+    );
+  }
+  if (!testTo) {
+    const ok = looksLikeEmail(value);
+    return (
+      <div class="card test-mode">
+        <b>Test mode</b> – every mail goes to this address. Participants get nothing.
+        <div class="inline wrap">
+          <input type="email" placeholder="your.name@tum.de" value={value} onInput={(e) => setValue((e.target as HTMLInputElement).value)} />
+          <button class="primary" disabled={!ok} onClick={() => onTestTo(value.trim())}>Turn on</button>
+          <button class="link" onClick={() => setEditing(false)}>Cancel</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div class="card test-mode on">
+      <b>TEST MODE</b> – every mail goes to <b>{testTo}</b>. The real recipients are named in each mail. Participants get
+      nothing.{" "}
+      <button
+        onClick={() => {
+          onTestTo("");
+          setEditing(false);
+        }}
+      >
+        Turn off for the real sending
+      </button>
     </div>
   );
 }

@@ -53,6 +53,12 @@ export function Guide({ onClose }: { onClose: () => void }) {
           <li>In the black window type <b>SEND</b> + Enter.</li>
         </ol>
 
+        <h3>Test with real data</h3>
+        <p class="small">
+          In <i>Mails & result</i> click <b>Test mode</b> and type your own address: every mail goes to you, the real recipients
+          are named in it. Keep the exports unchanged – the app knows people by their email address.
+        </p>
+
         <h3>Practice first</h3>
         <p class="small">
           <i>Try it with demo data</i> runs a main round with invented people. Save its result Excel, then choose <i>Late round</i>,

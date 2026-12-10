@@ -10,11 +10,11 @@ import {
   type BroadcastFilter,
   type Recipient,
 } from "../io/broadcast";
-import { DEFAULT_MAIL_SETTINGS, PLACEHOLDERS, defaultSeparator, emlZip, mailtoUrl, MAILTO_SAFE_LENGTH, type MailSettings } from "../io/email";
+import { DEFAULT_MAIL_SETTINGS, PLACEHOLDERS, defaultSeparator, emlZip, mailtoUrl, MAILTO_SAFE_LENGTH, toTestAddress, type MailSettings } from "../io/email";
 import { FIELD_NAME } from "../io/format";
 import { outlookPackage } from "../io/outlook";
 import { STATUS_NAME, type Status } from "../io/rounds";
-import { MailView, NoMailAppHint, SemesterCheck } from "./ExportStep";
+import { MailView, NoMailAppHint, SemesterCheck, TestModeBar } from "./ExportStep";
 import { cls, copyText, download, nowTime, today, watchMailtoOpened } from "./util";
 
 interface Props {
@@ -24,6 +24,8 @@ interface Props {
   mail: MailSettings;
   onMail: (m: MailSettings) => void;
   semesterHint: string;
+  testTo: string;
+  onTestTo: (address: string) => void;
 }
 
 export function BroadcastStep(p: Props) {
@@ -35,7 +37,9 @@ export function BroadcastStep(p: Props) {
   const [noMailApp, setNoMailApp] = useState(false);
 
   const selected = useMemo(() => filterRecipients(p.recipients, filter), [p.recipients, filter]);
-  const drafts = useMemo(() => broadcastDrafts(p.mail, selected), [p.mail, selected]);
+  const drafts = useMemo(() => toTestAddress(broadcastDrafts(p.mail, selected), p.testTo), [p.mail, selected, p.testTo]);
+  // Test mode also for the Word list and the BCC addresses.
+  const sendTo = useMemo(() => (p.testTo ? selected.map((r) => ({ ...r, email: p.testTo })) : selected), [selected, p.testTo]);
   const t = p.mail.templates.broadcast;
   const setTemplate = (k: "subject" | "body", v: string) =>
     p.onMail({ ...p.mail, templates: { ...p.mail.templates, broadcast: { ...t, [k]: v } } });
@@ -50,7 +54,7 @@ export function BroadcastStep(p: Props) {
   const stamp = () => `${today()}_${nowTime()}`;
 
   function downloadMergeList() {
-    const { headers, rows } = mergeRows(p.mail, selected);
+    const { headers, rows } = mergeRows(p.mail, sendTo);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([headers, ...rows]), "Recipients");
     download(
@@ -62,6 +66,7 @@ export function BroadcastStep(p: Props) {
 
   return (
     <section class="step">
+      <TestModeBar testTo={p.testTo} onTestTo={p.onTestTo} />
       <div class="card">
         <div class="card-head">
           <h3>Broadcast mail</h3>
@@ -147,7 +152,7 @@ export function BroadcastStep(p: Props) {
           </p>
           <button
             disabled={!drafts.length}
-            onClick={() => download(`MentorMatch-Outlook_Broadcast_${stamp()}.zip`, outlookPackage(drafts, `MentorMatch Broadcast ${today()} ${nowTime()}`), "application/zip")}
+            onClick={() => download(`MentorMatch-Outlook_${p.testTo ? "TEST_" : ""}Broadcast_${stamp()}.zip`, outlookPackage(drafts, `${p.testTo ? "TEST " : ""}MentorMatch Broadcast ${today()} ${nowTime()}`), "application/zip")}
           >
             ⤓ Outlook package ({drafts.length} mails)
           </button>
@@ -168,7 +173,7 @@ export function BroadcastStep(p: Props) {
             the BCC field.
           </p>
           <div class="inline wrap">
-            {bccChunks(selected, 50, sep).map((chunk, i) => (
+            {bccChunks(p.testTo ? sendTo.slice(0, 1) : selected, 50, sep).map((chunk, i) => (
               <button
                 class="small-btn"
                 onClick={async () => {

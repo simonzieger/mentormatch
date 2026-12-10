@@ -333,3 +333,26 @@ export function emlZip(drafts: Draft[]): Uint8Array {
   });
   return zipSync(files, { level: 6 });
 }
+
+/**
+ * Test mode: every mail goes to one address (yours) instead of the participants.
+ * The real recipients are named at the top of the text and in the subject, so each test mail can be checked.
+ */
+export function toTestAddress(drafts: Draft[], testTo: string): Draft[] {
+  const to = testTo.trim();
+  if (!to) return drafts;
+  return drafts.map((d) => {
+    const real = [...d.to, ...d.cc.map((c) => `CC ${c}`)].join(", ");
+    return {
+      ...d,
+      to: [to],
+      cc: [],
+      from: "",
+      subject: `[TEST] ${d.subject}`,
+      body: `TEST – this mail would go to: ${real}\n\n${d.body}`,
+    };
+  });
+}
+
+/** A plain check for a typed address. */
+export const looksLikeEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s.trim());

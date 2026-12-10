@@ -91,6 +91,8 @@ export function App() {
   // Finishing the round: were the mails sent out, and which result was saved last?
   const [mailsOut, setMailsOut] = useState(false);
   const [saved, setSaved] = useState<{ file: string; sig: string } | null>(null);
+  // Test mode: all mails to one address. Not stored – a reload turns it off.
+  const [testTo, setTestTo] = useState("");
 
   // ---------------------------------------------------------------- import
   const autoSince = useMemo(() => {
@@ -403,8 +405,9 @@ export function App() {
     // Date and time in the name: every save is a new version, older versions stay.
     const label = roundSlug(ctx.roundIndex);
     const savedAt = next.rounds[next.rounds.length - 1].date;
-    saveJson("lastSaved", { round: ctx.roundIndex, date: savedAt.toISOString() });
-    const file = `MentorMatch_${today()}_${nowTime()}_${label}.xlsx`;
+    // A test run must not count as a saved round (warnings about a second main round, newer files).
+    if (!testTo) saveJson("lastSaved", { round: ctx.roundIndex, date: savedAt.toISOString() });
+    const file = `MentorMatch_${today()}_${nowTime()}_${label}${testTo ? "_TEST" : ""}.xlsx`;
     download(file, workbookBytes(wb), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     setSaved({ file, sig: resultSig });
   }
@@ -451,6 +454,7 @@ export function App() {
             <div class="muted small">
               CIT Mentoring Programs · MINGA · Buddy · MIX
               {roundTag && <span class="round-tag">{roundTag}</span>}
+              {testTo && <span class="round-tag test">TEST MODE</span>}
             </div>
           </div>
         </div>
@@ -568,11 +572,13 @@ export function App() {
             saved={saved && { file: saved.file, current: saved.sig === resultSig }}
             mailsOut={mailsOut}
             semesterHint={semesterHint}
+            testTo={testTo}
+            onTestTo={setTestTo}
             onMailsOut={() => setMailsOut(true)}
           />
         )}
         {step === 4 && broadcast && (
-          <BroadcastStep recipients={broadcast.recipients} source={broadcast.source} mail={mail} onMail={setMail} semesterHint={semesterHint} />
+          <BroadcastStep recipients={broadcast.recipients} source={broadcast.source} mail={mail} onMail={setMail} semesterHint={semesterHint} testTo={testTo} onTestTo={setTestTo} />
         )}
       </main>
       {showGuide && <Guide onClose={() => setShowGuide(false)} />}

@@ -338,6 +338,12 @@ function RoundCard(p: Props) {
             {plural(count("mentee", "unmatched"), "mentee")} and {plural(count("mentor", "unmatched"), "mentor")} without match ·{" "}
             {count("mentee", "withdrawn") + count("mentor", "withdrawn")} withdrawn
           </div>
+          {/_TEST\.xlsx$/i.test(p.memory!.fileName) && (
+            <div class="alert">
+              <b>This is the Excel of a test run.</b> Its mails went to a test address. For a real round, load the newest Excel
+              without “_TEST” in the name.
+            </div>
+          )}
           {Date.now() - last.date.getTime() > 150 * 86400000 && (
             <div class="alert">
               <b>This Excel is older than 5 months.</b> Is it from an earlier semester? For a new semester, choose “Main round”.

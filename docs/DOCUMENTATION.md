@@ -231,6 +231,7 @@ A late round without changes produces no mails.
 - Warning before saving if the mails of the round were not downloaded or opened yet; green confirmation with the file name after saving; a note if the result changed after the last save.
 - The browser asks before the tab is closed while a result is not saved.
 - Semester check: the semester in the mail text is compared with the semester of the data (the middle arrival date of the mentees: from July → winter semester, else summer semester; without arrival dates, the date of the main round). A mismatch shows a one-click fix.
+- Test mode (`toTestAddress` in `src/io/email.ts`): every mail goes to one address, with `[TEST]` in the subject and the real recipients in the first line; also for the Word list and BCC. Only for the open tab (not stored). The result Excel gets `_TEST` in its name and does not count as a saved round; loading it as memory shows a warning.
 - Suggestion to merge a person whose email changed (same name, old address missing, new address new).
 
 ---

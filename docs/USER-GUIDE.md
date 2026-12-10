@@ -112,6 +112,15 @@ No classic Outlook? Use **Open** for each mail (fine up to ~50), the `.eml` draf
 | *Is this really a new semester?* | A round was already saved in this browser. For new registrations, choose *Late round* and drop the newest result Excel. |
 | *… does not look like a registration export* | You dropped another file. Use the BayernCollab export. |
 
+## Test with real data first (test mode)
+
+In *Mails & result* or *Broadcast*, click **Test mode** and type your own address. Now **every** mail goes to you; the subject starts with `[TEST]`, and the first line names the real recipients. Participants get nothing.
+
+- Keep the exports unchanged. (Do not replace all addresses with one test address: the app knows people by their address, so it would see only one person.)
+- To get only a few test mails: untick mail types in *Mails of this round*, or delete most drafts in Outlook before you type SEND.
+- A result Excel saved in test mode ends with `_TEST`. Do not use it for a real round.
+- Test mode is off again after a reload. For the real sending, click *Turn off*.
+
 ## Practice a late round
 
 1. *Try it with demo data* → check the matching → save the result Excel.

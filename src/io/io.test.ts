@@ -186,3 +186,17 @@ describe("semester suggestion", () => {
     expect(semesterDiffers("winter semester 2025/26", "winter semester 2026/27")).toBe(true);
   });
 });
+
+describe("test mode", () => {
+  it("sends every mail to one address and names the real recipients", async () => {
+    const { toTestAddress } = await import("./email");
+    const d = { id: "1", kind: "match" as const, to: ["a@x.org", "b@x.org"], cc: ["team@x.org"], from: "team@x.org", subject: "Hi", body: "Text", title: "A ↔ B" };
+    const [t] = toTestAddress([d], " me@tum.de ");
+    expect(t.to).toEqual(["me@tum.de"]);
+    expect(t.cc).toEqual([]);
+    expect(t.from).toBe("");
+    expect(t.subject).toBe("[TEST] Hi");
+    expect(t.body.startsWith("TEST – this mail would go to: a@x.org, b@x.org, CC team@x.org\n\nText")).toBe(true);
+    expect(toTestAddress([d], "")).toEqual([d]);
+  });
+});
