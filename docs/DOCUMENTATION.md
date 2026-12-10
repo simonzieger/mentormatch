@@ -87,7 +87,7 @@ Repairs for known export problems:
 - the ConfiForms comment prefix (`03. November 2017 10:02 Anonymous …`),
 - two columns with the same name (`Student status at TUM`): the values decide which is the study program and which the subject area.
 
-**New registration page** ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)): one export for both roles. The app finds the role column (*I register as*) and splits the rows into mentors and mentees (`splitByRole` in `importer.ts`). With a *Semester* column, the app filters by semester instead of by date; the semester of the main round is stored in the *Rounds* sheet and used in late rounds and in the mail texts.
+**New registration page** ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)): one export for both roles. The app finds the role column (*I register as*) and splits the rows into mentors and mentees (`splitByRole` in `importer.ts`); the role options describe the situation (“I already study at TUM …”), and the app reads them by option id or label (`ROLE_BY_LABEL`). With a *Semester* column, the app filters by semester instead of by date; the semester of the main round is stored in the *Rounds* sheet and used in late rounds and in the mail texts.
 
 ### 4.2 Column mapping
 
@@ -330,7 +330,7 @@ Storage is per browser and per computer. A colleague on another PC starts with t
 
 - The Outlook package works only with classic Outlook on Windows (not with the new Outlook or on a Mac). If IT policy blocks scripts on a PC, use the other ways to send.
 - The stale-file warning works only in the browser that saved the newer file.
-- Language and hobby IDs from BayernCollab cannot be turned into names; fix the forms (see [form recommendations](FORM-RECOMMENDATIONS.md)).
+- Language and hobby IDs of the old forms cannot be turned into names (see [form recommendations](FORM-RECOMMENDATIONS.md)). The new registration page uses readable option ids that the app maps back.
 - Withdrawals and pair changes must be marked in the app; the app does not read replies or bounces.
 
 ---

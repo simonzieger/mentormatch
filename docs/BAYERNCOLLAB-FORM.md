@@ -26,7 +26,7 @@ The app still reads the two old exports, so nothing breaks during the change.
 | Study program | both roles | mentors only, from the TUM list or *Other program*; mentees are not asked |
 | Level (Bachelor/Master) | – | taken from the mentor's study program, no extra question |
 | Same-gender wish | mentees only | mentors and mentees (*Gender match*); the wish of either side counts |
-| Confirmation mail | short thank-you | thank-you with name, email and study program to check, next steps, contact addresses |
+| Confirmation mail | short thank-you | thank-you with role, name, email and subject area to check, how to correct, next steps, contact addresses |
 | Countries | data page | the same data page as before |
 | Certificate | link to a request form | mentors get it by email after the semester (MentorMatch makes it) |
 | Timestamp, anonymous input, secure storage, own records only, form admins | as on the mentor page | the same |
@@ -41,7 +41,7 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 2. Open the **source editor** (`<>`), delete everything, paste the whole content of `bayerncollab-page.xml`, apply.
 3. Replace `[SEMESTER]` (twice) and `[DATE]` in the text.
 4. Publish (the form does not show in the preview). Test: at first only step 1 is visible. Choose an option – step 2 appears. Choose the subject area – step 3 for the chosen role appears; then step 4 and 5, one after the other.
-5. Check *Change your registration*: logged in, register once – your entry appears below the form with *Edit*; change something, you get the second mail. Then open the page in a **private window (not logged in)**: the table must show **no entries**. If it shows entries of others, delete the panel *Already registered? Change your registration* and tell the developer.
+5. Check the mails and *Change your registration*: logged in, register once – you get **exactly one** mail (the confirmation), and your entry appears below the form with *Edit*; change something, you get the second mail. Then open the page in a **private window (not logged in)**: the table must show **no entries**. If it shows entries of others, delete the panel *Already registered? Change your registration* and tell the developer.
 6. Make 2–3 test registrations, export them (form admin menu → Export → Excel or CSV), drop the file into MentorMatch. Then delete the test entries.
 7. Keep the old pages locked and link the new one.
 
@@ -68,7 +68,7 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 | `nationality` | Nationality | country list (data page) | both | yes |
 | `subjectArea` | Subject area affiliation | select: Informatics · Mathematics · ECE | both | yes |
 | `language1–3` | Language 1–3 | searchable select, 84 languages A–Z (no English: everybody speaks it) | both | no |
-| `hobby1–3` | Hobby 1–3 | searchable select, 46 hobbies grouped by area (“Sports – football / soccer”) | both | hobby 1 |
+| `hobby1–3` | Hobby 1–3 | searchable select, 44 hobbies grouped by area (“Sports – football / soccer”) | both | hobby 1 |
 | `studyProgram` | TUM study program | searchable select (TUM programs and *Other program*) | mentor | – |
 | `germanSkills` | German skills | yes / no | mentor | – |
 | `capacity` | Mentoring capacities | 1 · 2 · 3 | mentor | – |
@@ -94,10 +94,10 @@ Role fields are not required in ConfiForms (a hidden required field could block 
   - `!capacity:[empty] OR !wantsGermanSpeaker:[empty]` → step 4 (these two questions are marked with * by hand)
   - `!hobby1:[empty]` → step 5
 
-  A rule finds its panel by a CSS selector: the panel that contains the anchor of the step (e.g. `cfstepabout`) or one of its fields (`#i_firstName`). If a rule does not work in BayernCollab, its panel just stays visible: the form still works, only less guided.
+  A rule finds its panel by a CSS selector: the panel that contains the anchor of the step (e.g. `.panel:has([id*='cfstepabout'])`). If a rule does not work in BayernCollab, its panel just stays visible: the form still works, only less guided.
 - **Timestamp and semester:** as the timestamp on the old mentor page – set when the entry is created, hidden in the form.
 - **Confirmation mail** after each registration: the thank-you of the old pages, name, email and subject area to check, what happens next, how to withdraw, the contact addresses.
-- **Change your registration:** a panel below the form with a *TableView* of the person's own entries and an *Edit* button. Filter `createdBy:[entry._user] AND !createdBy:[empty]`: only entries the logged-in user created. ConfiForms lets only the owner (or form admins) edit an entry, and people who register without logging in own nothing – so for them the rule below applies. After a change, a second mail (*onModified*) sends the new details.
+- **Change your registration:** a panel below the form with a *TableView* of the person's own entries and an *Edit* button. Filter `createdBy:[entry._user] AND !createdBy:[empty]`: only entries the logged-in user created. ConfiForms lets only the owner (or form admins) edit an entry, and people who register without logging in own nothing – so for them the rule below applies. After a change, a second mail (*onModified*) sends the new details. Its condition `!hasChanged(semester):true` skips the update that sets timestamp and semester right after a registration (otherwise everybody would get this mail too).
 - **Corrections:** people simply register again with the same email address; the page, the message after sending and the confirmation mail say so. MentorMatch uses only the last registration per semester and email, even if the role changed. After the matching, a new registration does not undo a pair (people write to the team instead).
 
 ---

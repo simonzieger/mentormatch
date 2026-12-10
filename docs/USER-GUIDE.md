@@ -50,7 +50,7 @@ Everybody gets a mail: matches, and rejections for people without a partner.
 
 Use it when new people register, or when somebody withdraws. Also for a single person.
 
-1. Drop both **new** exports **and** the **newest result Excel**. The app switches to **Late round** by itself. (If you drop several result Excels, it takes the newest.)
+1. Drop the **new** export (one file with the new registration page, two with the old pages) **and** the **newest result Excel**. The app switches to **Late round** by itself. (If you drop several result Excels, it takes the newest.)
 2. If the box says *Main round was chosen because no result Excel was dropped*: you forgot the Excel – drop it too.
 3. Check the box *Memory loaded*: it shows the state of the file (round, date, time). New people are counted.
 4. Matching: pairs from earlier rounds stay as they are. Only new people and free places are matched.
@@ -124,7 +124,7 @@ No classic Outlook? Use **Open** for each mail (fine up to ~50), the `.eml` draf
 | *New email address?* | If it is the same person, click *Same person – use the new address*. |
 | *Is this the newest result Excel?* | Load the file with the latest date and time. |
 | *Older than 5 months* | Wrong semester? For a new semester, choose *Main round*. |
-| *Hobbies cannot be compared* | The BayernCollab form exports IDs. Fix the form (see form recommendations). |
+| *Hobbies cannot be compared* | Only with the old mentor page: it exports hobby IDs. The new registration page does not have this problem. |
 | A mail bounces | Correct the address in BayernCollab. In the next late round, confirm *Same person*. |
 | *Right semester?* | The mail text names another semester than the data. Click *Use …*, or fix it under *Edit templates & sender*. |
 | *Is this really a new semester?* | A round was already saved in this browser. For new registrations, choose *Late round* and drop the newest result Excel. |

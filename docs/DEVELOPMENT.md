@@ -15,6 +15,7 @@ npm run typecheck   # TypeScript
 npm run dev         # dev server with hot reload
 npm run build       # dist/MentorMatch.html – the single file users get
 npm run sample      # regenerate the invented demo exports in sample/
+npm run form-page   # regenerate docs/bayerncollab-page.xml (the BayernCollab registration page)
 ```
 
 Try every change with the demo data: *Try it with demo data* (main round), save the result Excel, then *Late round* → *Practice: demo exports with late registrations* + that Excel.
@@ -33,6 +34,7 @@ One static HTML file. No server, no network calls, no install. Vite + `vite-plug
 
 - All app state lives in `src/ui/App.tsx`. The step components get data and callbacks as props.
 - Logic belongs in `engine/` or `io/` as pure functions with tests. UI components only display and call.
+- The registration page is generated too: `src/io/formSpec.ts` holds its fields and option lists (hobbies come from `HOBBY_GROUPS` in `engine/normalize.ts`), `scripts/make-form-page.mjs` its texts, steps, rules and mails. The importer, the demo export and the tests use the same `formSpec.ts`, so page and app cannot drift apart.
 - The only persistent data is the **result Excel** the user saves. `localStorage` holds settings only (list in DOCUMENTATION.md §10).
 
 Data flow of a round:
@@ -53,7 +55,7 @@ exports ─► importer.toPeople ─► rounds.prepareRound (+ memory) ─► ro
 These are decisions the whole process depends on. Changing one needs a very good reason and new tests.
 
 1. **Result Excels of the running semester must stay readable.** The memory is the sheets *Status* and *Rounds*, read by column name (`rounds.ts`). Once the tool is in use, add new columns only; never rename or remove a column or a status text during a semester. If a text must change, read the old and the new one (`col` and `parseName` in `rounds.ts`). Before the first real semester, the format can still change freely.
-2. **A person is identified by role + email (lowercase).** Names can repeat; emails must be unique. Duplicate emails: the newest row counts.
+2. **A person is identified by role + email (lowercase).** Names can repeat; emails must be unique. Duplicate emails: the newest row counts – in the one-form export per semester even across roles (`latestPerPerson`), because people are told to register again to correct something. After the matching, a new registration never undoes a pair.
 3. **Missing is not withdrawn.** A person who is in the memory but not in the export keeps their pair and gets no mail. Only a withdrawal marked in the app ends a pair.
 4. **Mails only for changes.** `planMails` decides who gets a mail, based on what the memory says each person was told. Nobody may get the same news twice.
 5. **Rule order is strict.** The matching rules are lexicographic tiers built into integer costs (`match.ts`). A lower rule must never outweigh a higher one. On-time registrations come before late ones.
@@ -68,7 +70,10 @@ These are decisions the whole process depends on. Changing one needs a very good
 
 | Change | Where | Also do |
 |---|---|---|
-| A form column is renamed or added | `io/columns.ts` (aliases) | add the new header to a fixture, test in `io.test.ts` |
+| A field or option of the registration page | `io/formSpec.ts` (hobbies: `HOBBY_GROUPS` in `engine/normalize.ts`) | `npm run form-page`, `npm run sample`; a new label needs an alias in `io/columns.ts`; paste the page into BayernCollab again (or change only that field there) |
+| A text, step or mail of the registration page | `scripts/make-form-page.mjs` | `npm run form-page`; keep the rules in docs/BAYERNCOLLAB-FORM.md in step |
+| A new semester | `FORM_SEMESTER` in `io/formSpec.ts` (demo and docs) – on the live page it is the end of the timestamp rule | see "Every semester" in BAYERNCOLLAB-FORM.md |
+| A form column is renamed or added | `io/columns.ts` (aliases) | add the new header to a fixture, test in `io.test.ts`. Equal matches go to the earlier alias |
 | New value for subject area / study program | `engine/normalize.ts` | test in `engine.test.ts` |
 | New program or field | `Field` in `engine/types.ts`, `FIELD_NAME` (`io/format.ts`), `FIELD_PROGRAM` (`engine/normalize.ts`), `programs` in `DEFAULT_MAIL_SETTINGS` (`io/email.ts`), field filters in the UI | decide the cross-field rule (`crossFieldPairs`) |
 | Default mail text | `DEFAULT_MAIL_SETTINGS` in `io/email.ts` | only templates a user changed are stored, so the new default reaches everybody else; add the old text to `EARLIER_DEFAULT_BODIES`, so browsers that stored it before get the new one too |
@@ -77,7 +82,7 @@ These are decisions the whole process depends on. Changing one needs a very good
 | A new column in the result Excel | `io/exporter.ts` (display) or `rounds.ts` (memory) | rule 1 above |
 | A new warning for users | `ui/ImportStep.tsx` (loading) or `ui/ExportStep.tsx` (finishing) | add it to the table in USER-GUIDE.md |
 
-After the planned rework of the BayernCollab forms (see [form recommendations](FORM-RECOMMENDATIONS.md)), some workarounds can go: two columns with the same name (`refineByContent`), hobby and language IDs (`isOpaqueId`), broken encodings (`fixMojibake`). Remove them only together with their tests, and only when old exports are no longer needed.
+The new registration page ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)) fixes the problems of the old forms. Once old exports are no longer needed, some workarounds can go: two columns with the same name (`refineByContent`), hobby and language IDs (`isOpaqueId`), broken encodings (`fixMojibake`). Remove them only together with their tests.
 
 ---
 

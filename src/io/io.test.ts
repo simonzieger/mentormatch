@@ -246,6 +246,10 @@ describe("new form: one export for both roles", () => {
     const m = mentees.people[0];
     expect(m.field).not.toBeNull();
     expect(m.level).toBe("unknown"); // mentees are not asked for their study program
+    // Both date columns are in the one export: mentees must get "Arrival date", not the mentors' "Availability".
+    expect(split.mentee!.headers[split.mentee!.mapping.arrivalDate]).toBe("Arrival date");
+    expect(mentees.people.filter((p) => p.arrivalDate).length).toBeGreaterThan(50);
+    expect(mentors.people.filter((p) => p.availableFrom).length).toBeGreaterThan(40);
     expect(mentors.people.filter((p) => p.level !== "unknown").length).toBeGreaterThan(30);
     expect(m.birthDate).toBeNull(); // the new form does not ask for it
     expect(mentors.people.some((p) => p.wantsSameGender)).toBe(true); // mentors can wish it too

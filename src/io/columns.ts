@@ -72,7 +72,9 @@ export function autoMap(headers: string[], role: Role): Record<string, number> {
   const candidates: { key: string; idx: number; score: number }[] = [];
   for (const col of columnsFor(role)) {
     norm.forEach((h, idx) => {
-      const score = Math.max(...col.aliases.map((a) => matchScore(h, a)));
+      // Ties go to the earlier alias: the one-form export has both "Availability" (mentors) and
+      // "Arrival date" (mentees), and "availability" is only a fallback alias of the arrival date.
+      const score = Math.max(...col.aliases.map((a, i) => (matchScore(h, a) > 0 ? matchScore(h, a) - i / 100 : 0)));
       if (score > 0) candidates.push({ key: col.key, idx, score });
     });
   }

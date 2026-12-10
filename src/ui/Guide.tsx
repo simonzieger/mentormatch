@@ -20,7 +20,7 @@ export function Guide({ onClose }: { onClose: () => void }) {
         <h3>Main round – once, after the registration deadline</h3>
         <ol>
           <li>Export the registrations from BayernCollab (one file with the new form, or the two old exports) and drop them into the app.</li>
-          <li>Check the date under <i>Use only current registrations</i>. Follow any yellow hint.</li>
+          <li>Check the <i>Semester</i> (new form) or the date under <i>Use only current registrations</i> (old forms). Follow any yellow hint.</li>
           <li>
             <b>Check matching:</b> click <i>Needs a look</i>. It lists only pairs with a problem (other field, a wish not met,
             a late mentor). Click a row to change the mentor or the mentee. 📌 pins a pair. Every change can be undone.
@@ -30,12 +30,15 @@ export function Guide({ onClose }: { onClose: () => void }) {
 
         <h3>Late round – new registrations or withdrawals</h3>
         <ol>
-          <li>Drop both <b>new</b> exports <b>and</b> the newest result Excel. The app switches to <i>Late round</i> by itself.</li>
+          <li>Drop the <b>new</b> export (or both old exports) <b>and</b> the newest result Excel. The app switches to <i>Late round</i> by itself.</li>
           <li>Existing pairs stay. Only new people and free places are matched. On-time registrations come first.</li>
           <li>Somebody left? Click the pair → <i>… left the program</i>. Only the partner gets a new partner (if possible) and an info mail.</li>
           <li>Send the mails (only changes get a mail), then save the result Excel – a new version.</li>
         </ol>
-        <p class="muted small">People who are only missing in the export are not withdrawn. Nothing changes for them.</p>
+        <p class="muted small">
+          People who are only missing in the export are not withdrawn. Nothing changes for them. Someone who registered
+          twice counts with the last registration; after the matching, a new registration does not change a pair.
+        </p>
 
         <h3>Broadcast mail – e.g. a get-together</h3>
         <ol>

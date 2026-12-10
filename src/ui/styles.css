@@ -337,5 +337,6 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; }
 .signkey input[type=password] { min-width: 200px; }
 .signkey.ok { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: var(--good-soft); color: var(--good); }
 .check.lock.off { opacity: 0.6; }
-.file-link { cursor: pointer; display: inline; }
+.file-link { cursor: pointer; display: inline; color: var(--accent); padding: 4px 6px; }
+.file-link:hover { text-decoration: underline; }
 .file-link input { display: none; }

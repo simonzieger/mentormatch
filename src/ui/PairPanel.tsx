@@ -241,7 +241,7 @@ function MentorChooser(p: {
                   {p.forbidden.has(pairKey(mentor.id, p.mentee.id)) && <span class="tag" title="You released this pair before">released before</span>}
                 </div>
                 <div class="sub">
-                  {fieldName(mentor.field)} · {mentor.studyProgram || "–"}
+                  {[fieldName(mentor.field), mentor.studyProgram].filter(Boolean).join(" · ")}
                 </div>
                 <div class="chips">
                   <span class={cls("chip", full ? "bad" : "good")}>{full ? `full (${used}/${mentor.capacity})` : `${cap - used} place${cap - used > 1 ? "s" : ""} free`}</span>
@@ -361,7 +361,7 @@ function MenteeChooser(
                   {p.forbidden.has(pairKey(p.mentor.id, mentee.id)) && <span class="tag">released before</span>}
                 </div>
                 <div class="sub">
-                  {fieldName(mentee.field)} · {mentee.studyProgram || "–"} · {mentee.nationality || "–"}
+                  {[fieldName(mentee.field), mentee.studyProgram, mentee.nationality].filter(Boolean).join(" · ")}
                 </div>
                 <div class="chips">
                   {c.fromMentorId ? <span class="chip">with {nameOf(c.fromMentorId)}</span> : <span class="chip good">without a mentor</span>}
@@ -393,7 +393,8 @@ function MenteeChooser(
 
 function PersonCard({ person, label, load, config, round }: { person: Mentor | Mentee; label: string; load?: number; config?: MatchConfig; round?: number }) {
   const facts: [string, string][] = [
-    ["Field", `${fieldName(person.field)} · ${person.studyProgram || "–"}`],
+    // The new form asks only mentors for their study program.
+    ["Field", [fieldName(person.field), person.studyProgram].filter(Boolean).join(" · ")],
     ["Email", person.email],
   ];
   if (person.role === "mentor") {

@@ -402,7 +402,8 @@ function PersonCell({ person, extra, warn, round }: { person: Mentor | Mentee; e
         {(round ?? 0) > 0 && <span class="tag late" title="Registered after the main round">{roundLabel(round!)}</span>}
       </div>
       <div class="sub">
-        {fieldName(person.field)} · {person.studyProgram || "–"}
+        {fieldName(person.field)}
+        {person.studyProgram && ` · ${person.studyProgram}`}
       </div>
       {extra && <div class="sub">{extra}</div>}
       {warn && <div class="sub warn">{warn}</div>}

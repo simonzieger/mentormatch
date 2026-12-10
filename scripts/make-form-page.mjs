@@ -48,13 +48,14 @@ const rows = (names, starred = []) =>
 //
 // The form is a row of panels ("steps"). Only the first is visible at the start; the next ones appear
 // as the person answers (ConfiForms rule "Show container", with the reverse rule hiding it again).
-// A rule finds its panel by a CSS selector: the panel that contains a field input (#i_<field>, set by
-// ConfiForms) or the anchor of the step (Confluence prefixes anchor ids with the page title, hence *=).
+// A rule finds its panel by a CSS selector: the panel that contains the anchor of the step (Confluence
+// prefixes anchor ids with the page title, hence *=). Not by a field input: an edit dialog of
+// "Change your registration" has the same inputs and could take another panel with it.
 // If a rule does not work, its panel simply stays visible – the form still works, only less guided.
 
 const anchor = (id) => macro("anchor", [param("", id)]);
 const panel = (id, title, body) => macro("panel", [param("title", title)], `<p>${anchor(id)}</p>${body}`);
-const sel = (id, input) => `.panel:has([id*='${id}']), .panel:has(#i_${input})`;
+const sel = (id) => `.panel:has([id*='${id}'])`;
 const showWhen = (condition, watched, selectors) =>
   `<p>${macro("confiform-field-definition-rules", [
     param("condition", condition),
@@ -65,11 +66,11 @@ const showWhen = (condition, watched, selectors) =>
   ])}</p>`;
 
 const STEP = {
-  about: sel("cfstepabout", "firstName"),
-  mentor: sel("cfstepmentor", "germanSkills"),
-  mentee: sel("cfstepmentee", "homeUniversity"),
-  match: sel("cfstepmatch", "hobby1"),
-  finish: sel("cfstepfinish", "consent"),
+  about: sel("cfstepabout"),
+  mentor: sel("cfstepmentor"),
+  mentee: sel("cfstepmentee"),
+  match: sel("cfstepmatch"),
+  finish: sel("cfstepfinish"),
 };
 const roleChosen = "!role:[empty]";
 const aboutDone = "!subjectArea:[empty]";
@@ -199,6 +200,8 @@ ${macro("confiform-ifttt", [
   param("action", "Send Email"),
   param("extras", "confluence@tum.de"),
   param("event", "onModified"),
+  // Setting timestamp and semester right after a registration is a change too: no mail for that one.
+  param("condition", "!hasChanged(semester):true"),
   param("title", "CIT Mentoring Programs: Registration changed - [entry.firstName] [entry.lastName]"),
   param("who", "[entry.email]"),
 ], `<p>Dear [entry.firstName],</p>
