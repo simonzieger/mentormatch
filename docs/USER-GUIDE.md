@@ -88,7 +88,11 @@ A person who is simply missing in the export is **not** treated as withdrawn. No
 4. Click **Preview the first certificate**. If the semester line asks *Right semester?*, fix it.
 5. **Outlook package** – each draft has the mentor's PDF attached. Check, then type SEND.
 
-The PDFs are **locked** (can be printed, not changed); untick *Lock the PDF* if you need open files. The texts of the certificate and of the mail can be changed under *Edit the certificate and the mail*; the footer can hold your full contact details. *Other ways* gives the same mails as .eml drafts, or only the PDFs (e.g. to print them). The signature is stored in the browser only if you tick *Remember*.
+The PDFs are **locked** (can be printed, not changed); untick *Lock the PDF* if you need open files.
+
+**Digital signature (better than the lock):** under *Digital signature* choose your personal certificate file (.p12 or .pfx, e.g. from the TUM certificate service) and type its password → *Use*. Every PDF is then digitally signed: PDF readers show who signed, and every change breaks the signature. The file and the password are never stored – after a reload, choose them again.
+
+**Set up once:** signer, function, texts, signature image and logo are kept in the browser. To use them on another computer or give them to a colleague: *Settings: save to a file* at the bottom of the page, and there *load from a file*. The texts of the certificate and of the mail can be changed under *Edit the certificate and the mail*; the footer can hold your full contact details. *Other ways* gives the same mails as .eml drafts, or only the PDFs (e.g. to print them). The signature is stored in the browser only if you tick *Remember*.
 
 ---
 

@@ -28,7 +28,7 @@ One static HTML file. No server, no network calls, no install. Vite + `vite-plug
 | Folder | Content | Depends on |
 |---|---|---|
 | `src/engine/` | matching library: data model, normalization, scoring, min-cost flow | nothing |
-| `src/io/` | reading exports, memory (result Excel), mails, Outlook package, broadcast, certificates (PDF), manual changes | engine, SheetJS (`xlsx-js-style`), `fflate`, `pdf-lib`, `@pdfsmaller/pdf-encrypt` |
+| `src/io/` | reading exports, memory (result Excel), mails, Outlook package, broadcast, certificates (PDF), manual changes | engine, SheetJS (`xlsx-js-style`), `fflate`, `pdf-lib`, `@pdfsmaller/pdf-encrypt`, `@signpdf/*`, `node-forge`, `buffer` |
 | `src/ui/` | Preact interface, one component per step | engine, io |
 
 - All app state lives in `src/ui/App.tsx`. The step components get data and callbacks as props.
@@ -92,7 +92,7 @@ After the planned rework of the BayernCollab forms (see [form recommendations](F
 
 ## 6. Data and privacy in the repository
 
-- Never commit real exports or result Excels. All files in `sample/` and `src/io/fixtures/` are invented; keep it that way. `.gitignore` blocks the usual file names in the project root.
+- Never commit real exports or result Excels. All files in `sample/` and `src/io/fixtures/` are invented; keep it that way. `src/io/fixtures/test-signer.p12` is a self-signed test certificate (password `secret123`) for the signature tests – never use it for real documents, and never commit a real certificate file. `.gitignore` blocks the usual file names in the project root.
 - If real data was committed by mistake: removing the file is not enough. The history must be rewritten and GitHub must forget the old commits (delete and recreate the repository, or ask GitHub Support).
 - Use the GitHub noreply address for commits (`git config user.email "<id>+<user>@users.noreply.github.com"`).
 

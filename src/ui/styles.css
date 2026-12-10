@@ -333,3 +333,9 @@ ul.plain { margin: 0 0 8px; padding-left: 18px; }
 .settings-grid.one { grid-template-columns: 1fr; }
 .sub-h { margin-top: 16px; }
 .check.lock { margin-top: 14px; align-items: flex-start; }
+.signkey { margin-top: 6px; }
+.signkey input[type=password] { min-width: 200px; }
+.signkey.ok { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin-top: 16px; padding: 10px 12px; border-radius: 8px; background: var(--good-soft); color: var(--good); }
+.check.lock.off { opacity: 0.6; }
+.file-link { cursor: pointer; display: inline; }
+.file-link input { display: none; }

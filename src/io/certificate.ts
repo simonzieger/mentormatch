@@ -5,6 +5,7 @@
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { encryptPDF } from "@pdfsmaller/pdf-encrypt";
+import { signPdf, type SignKey } from "./sign";
 import type { Field } from "../engine/types";
 import type { Recipient } from "./broadcast";
 import { render, type Draft, type MailSettings } from "./email";
@@ -214,7 +215,13 @@ async function lockPdf(bytes: Uint8Array): Promise<Uint8Array> {
  * One certificate as PDF bytes.
  * Images: the signature as PNG (transparent background looks best) and the logo (PNG or JPG), both optional.
  */
-export async function certificatePdf(c: CertificateInput, s: CertificateSettings, images: CertificateImages = {}): Promise<Uint8Array> {
+export async function certificatePdf(
+  c: CertificateInput,
+  s: CertificateSettings,
+  images: CertificateImages = {},
+  /** Digital signature with a personal certificate. Then the lock is not used: the signature protects the PDF. */
+  sign: SignKey | null = null,
+): Promise<Uint8Array> {
   const t = certificateTexts(c, s);
   const doc = await PDFDocument.create();
   doc.setTitle(toWinAnsi(t.title));
@@ -284,6 +291,14 @@ export async function certificatePdf(c: CertificateInput, s: CertificateSettings
   for (const line of t.footer) {
     page.drawText(toWinAnsi(line), { x: LEFT, y: fy, size: 7.5, font: regular, color: GREY });
     fy -= 10;
+  }
+  if (sign) {
+    return signPdf(doc, sign, {
+      name: s.signerName.trim() || "MentorMatch",
+      reason: `Certificate of participation – ${c.program}`,
+      location: s.place,
+      contact: c.programEmail,
+    });
   }
   const bytes = await doc.save();
   return s.lock ? lockPdf(bytes) : bytes;

@@ -48,8 +48,10 @@ export function Guide({ onClose }: { onClose: () => void }) {
         <ol>
           <li>Choose <b>Certificates</b>, drop the newest result Excel.</li>
           <li>Check the ticked mentors, type the signer's name, choose the signature (PNG), look at the preview.</li>
+          <li>Optional: <i>Digital signature</i> with your certificate file (.p12) – PDF readers then show who signed.</li>
           <li>Send with the Outlook package – every mail has its PDF attached.</li>
         </ol>
+        <p class="muted small">Set up once, then everything is kept in the browser. For another computer: <i>Settings: save to a file</i> at the bottom.</p>
 
         <h3>Many mails at once – Outlook package</h3>
         <ol>

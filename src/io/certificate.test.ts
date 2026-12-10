@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import {
@@ -75,5 +76,26 @@ describe("certificate", () => {
     expect(path).toBe("attachments/001/Mentor certificate - Zeynep Yılmaz.pdf");
     expect(zip[path].length).toBe(pdf.length);
     expect(strFromU8(zip["outlook-import.ps1"])).toContain("Attachments.Add");
+  });
+});
+
+describe("digital signature", () => {
+  // A self-signed test certificate (invented person), password "secret123". Never use it for real files.
+  const p12 = new Uint8Array(readFileSync(new URL("./fixtures/test-signer.p12", import.meta.url)));
+
+  it("reads the certificate and refuses a wrong password", async () => {
+    const { readSignKey } = await import("./sign");
+    const info = readSignKey({ p12, passphrase: "secret123" });
+    expect(info.name).toBe("Dr. Jane Doe");
+    expect(info.validTo.getTime()).toBeGreaterThan(Date.now());
+    expect(() => readSignKey({ p12, passphrase: "wrong" })).toThrow();
+  });
+
+  it("signs the certificate PDF instead of locking it", async () => {
+    const bytes = await certificatePdf(input, { ...S, signerName: "Dr. Jane Doe" }, { signature: PNG }, { p12, passphrase: "secret123" });
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text).toContain("/ByteRange");
+    expect(text).toContain("/adbe.pkcs7.detached");
+    expect(text).not.toContain("/Encrypt");
   });
 });

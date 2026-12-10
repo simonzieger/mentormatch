@@ -18,6 +18,8 @@ import {
 import { DEFAULT_MAIL_SETTINGS, emlZip, toTestAddress, type Draft, type MailSettings } from "../io/email";
 import { FIELD_NAME } from "../io/format";
 import { outlookPackage } from "../io/outlook";
+import { readSignKey, type SignKey, type SignKeyInfo } from "../io/sign";
+import { fmtDate } from "../io/format";
 import { SemesterCheck, TestModeBar } from "./ExportStep";
 import { cls, download, nowTime, today } from "./util";
 
@@ -32,12 +34,71 @@ interface Props {
   onSignature: (s: StoredImage | null) => void;
   logo: StoredImage | null;
   onLogo: (s: StoredImage | null) => void;
+  /** Personal certificate for a digital signature: only for this browser tab, never stored. */
+  signKey: { key: SignKey; info: SignKeyInfo } | null;
+  onSignKey: (k: { key: SignKey; info: SignKeyInfo } | null) => void;
   semesterHint: string;
   testTo: string;
   onTestTo: (a: string) => void;
 }
 
 export type StoredImage = { dataUrl: string; remember: boolean };
+
+/** Optional digital signature with a personal certificate file (.p12 / .pfx). */
+function DigitalSignature(p: Props) {
+  const [file, setFile] = useState<{ name: string; bytes: Uint8Array } | null>(null);
+  const [pass, setPass] = useState("");
+  const [err, setErr] = useState("");
+  if (p.signKey) {
+    const i = p.signKey.info;
+    return (
+      <div class="signkey ok">
+        <b>✓ Digitally signed as {i.name || "(no name)"}</b>
+        <span class="muted small">
+          {i.issuer && `Issued by ${i.issuer} · `}valid until {fmtDate(i.validTo)}
+          {i.validTo.getTime() < Date.now() && " – EXPIRED"}
+        </span>
+        <button class="link small" onClick={() => p.onSignKey(null)}>Remove</button>
+      </div>
+    );
+  }
+  const use = () => {
+    if (!file) return;
+    try {
+      const key = { p12: file.bytes, passphrase: pass };
+      p.onSignKey({ key, info: readSignKey(key) });
+      setErr("");
+      setPass("");
+    } catch (e) {
+      setErr(/password|mac|invalid/i.test((e as Error).message) ? "Wrong password, or not a certificate file." : (e as Error).message);
+    }
+  };
+  return (
+    <div class="signkey">
+      <h3 class="sub-h">Digital signature (optional)</h3>
+      <p class="muted small">
+        With your personal certificate (a .p12 or .pfx file). PDF readers then show who signed, and every change to the PDF
+        breaks the signature. The file and the password stay in this browser tab only and are never stored.
+      </p>
+      <div class="inline wrap">
+        <label class="btn-like">
+          {file ? file.name : "Choose certificate file"}
+          <input
+            type="file"
+            accept=".p12,.pfx,application/x-pkcs12"
+            onChange={async (e) => {
+              const f = (e.target as HTMLInputElement).files?.[0];
+              if (f) setFile({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) });
+            }}
+          />
+        </label>
+        <input type="password" placeholder="Password of the file" value={pass} onInput={(e) => setPass((e.target as HTMLInputElement).value)} onKeyDown={(e) => e.key === "Enter" && use()} />
+        <button disabled={!file} onClick={use}>Use</button>
+      </div>
+      {err && <p class="small warn-text">{err}</p>}
+    </div>
+  );
+}
 const dataUrlBytes = (url: string) => Uint8Array.from(atob(url.split(",")[1] ?? ""), (c) => c.charCodeAt(0));
 
 export function CertificateStep(p: Props) {
@@ -71,7 +132,7 @@ export function CertificateStep(p: Props) {
   const missing = [!s.signerName.trim() && "the signer's name", !p.signature && "the signature"].filter(Boolean);
 
   async function pdfFor(r: Recipient) {
-    return certificatePdf(certificateInput(r, p.mail, new Date()), s, images());
+    return certificatePdf(certificateInput(r, p.mail, new Date()), s, images(), p.signKey?.key ?? null);
   }
 
   /** Builds all PDFs (with progress) and hands them to `use`. */
@@ -164,7 +225,7 @@ export function CertificateStep(p: Props) {
             {p.signature ? <img src={p.signature.dataUrl} alt="Signature" /> : <span class="muted small">No signature yet.</span>}
             <label class="btn-like">
               {p.signature ? "Change signature (PNG)" : "Choose signature (PNG)"}
-              <input type="file" accept="image/png" onChange={(e) => readImage((e.target as HTMLInputElement).files?.[0], false, (dataUrl) => p.onSignature({ dataUrl, remember: p.signature?.remember ?? false }))} />
+              <input type="file" accept="image/png" onChange={(e) => readImage((e.target as HTMLInputElement).files?.[0], false, (dataUrl) => p.onSignature({ dataUrl, remember: p.signature?.remember ?? true }))} />
             </label>
             {p.signature && <button class="link small" onClick={() => p.onSignature(null)}>Remove</button>}
           </div>
@@ -191,10 +252,12 @@ export function CertificateStep(p: Props) {
             </label>
           )}
           <p class="muted small">Use the official logo file of your school (corporate design), e.g. as PNG.</p>
-          <label class="check small lock">
-            <input type="checkbox" checked={s.lock} onChange={(e) => set({ lock: (e.target as HTMLInputElement).checked })} />
+          <DigitalSignature {...p} />
+          <label class={cls("check small lock", p.signKey && "off")}>
+            <input type="checkbox" checked={s.lock && !p.signKey} disabled={!!p.signKey} onChange={(e) => set({ lock: (e.target as HTMLInputElement).checked })} />
             <span>
               <b>Lock the PDF</b> – opens without a password and can be printed, but cannot be changed or copied.
+              {p.signKey && " Not used with a digital signature: the signature already shows every change."}
             </span>
           </label>
         </div>
