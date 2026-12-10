@@ -170,3 +170,19 @@ describe("BayernCollab export format (invented rows, real column layout)", () =>
     expect(r.stats.mentorsWithSeveral).toBe(0);
   });
 });
+
+describe("semester suggestion", () => {
+  it("maps the date of the main round to the semester", async () => {
+    const { suggestSemester, semesterDiffers, semesterFromArrivals } = await import("./email");
+    expect(semesterFromArrivals([new Date(2026, 8, 20), null, new Date(2026, 9, 1), new Date(2027, 0, 5)])).toBe("winter semester 2026/27");
+    expect(semesterFromArrivals([new Date(2027, 2, 25), new Date(2027, 3, 2)])).toBe("summer semester 2027");
+    expect(semesterFromArrivals([null])).toBeNull();
+    expect(suggestSemester(new Date(2026, 7, 25))).toBe("winter semester 2026/27");
+    expect(suggestSemester(new Date(2026, 9, 10))).toBe("winter semester 2026/27");
+    expect(suggestSemester(new Date(2026, 11, 1))).toBe("summer semester 2027");
+    expect(suggestSemester(new Date(2027, 1, 20))).toBe("summer semester 2027");
+    expect(suggestSemester(new Date(2099, 8, 1))).toBe("winter semester 2099/00");
+    expect(semesterDiffers("Winter  semester 2026/27", "winter semester 2026/27")).toBe(false);
+    expect(semesterDiffers("winter semester 2025/26", "winter semester 2026/27")).toBe(true);
+  });
+});

@@ -3,7 +3,7 @@ import * as XLSX from "xlsx-js-style";
 import { candidatesFor, makePair, pairKey, resolveConfig } from "../engine/match";
 import { DEFAULT_CONFIG, type Field, type MatchConfig, type Mentee, type Mentor, type Pair, type UnmatchedMentee } from "../engine/types";
 import { autoMap, headerId, indexOfHeaderId, type Role } from "../io/columns";
-import { DEFAULT_MAIL_SETTINGS, type MailSettings } from "../io/email";
+import { DEFAULT_MAIL_SETTINGS, semesterFromArrivals, suggestSemester, type MailSettings } from "../io/email";
 import { buildWorkbook, workbookBytes } from "../io/exporter";
 import { frequentLanguageIds, guessRoundStart, readSheet, refineByContent, toPeople, type Sheet } from "../io/importer";
 import { makeSample } from "../io/sample";
@@ -53,6 +53,12 @@ function applySavedMapping(sheet: Sheet, role: Role): Sheet {
 export function App() {
   const [step, setStep] = useState<Step>(1);
   const [showGuide, setShowGuide] = useState(false);
+  // First visit in this browser: a short hint to the guide and the demo.
+  const [welcome, setWelcome] = useState(() => !loadJson<boolean>("welcomed", false));
+  const closeWelcome = () => {
+    setWelcome(false);
+    saveJson("welcomed", true);
+  };
   const [sheets, setSheets] = useState<Partial<Record<Role, Sheet>>>({});
   const [sinceChoice, setSinceChoice] = useState<Date | null | undefined>(undefined); // undefined = automatic
   const [error, setError] = useState("");
@@ -64,6 +70,14 @@ export function App() {
     [savedMail],
   );
   const [roundMode, setRoundMode] = useState<RoundMode | null>(null);
+  /** true if the app chose the main round itself (only exports were dropped). */
+  const [autoMain, setAutoMain] = useState(false);
+  const chooseMainIfOpen = () => {
+    if (!roundMode) {
+      setRoundMode("main");
+      setAutoMain(true);
+    }
+  };
   const [memory, setMemory] = useState<{ state: MatchState; fileName: string } | null>(null);
   const [withdrawnNow, setWithdrawnNow] = useState<Set<string>>(new Set());
   const [reactivated, setReactivated] = useState<Set<string>>(new Set());
@@ -74,6 +88,9 @@ export function App() {
   type Snapshot = { pairs: Pair[]; forbidden: Set<string>; withdrawnNow: Set<string>; reactivated: Set<string> };
   const [history, setHistory] = useState<Snapshot[]>([]);
   const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  // Finishing the round: were the mails sent out, and which result was saved last?
+  const [mailsOut, setMailsOut] = useState(false);
+  const [saved, setSaved] = useState<{ file: string; sig: string } | null>(null);
 
   // ---------------------------------------------------------------- import
   const autoSince = useMemo(() => {
@@ -124,6 +141,8 @@ export function App() {
 
   // New data -> fresh matching.
   useEffect(() => {
+    setMailsOut(false);
+    setSaved(null);
     setForbidden(new Set());
     setHistory([]);
     setToast(null);
@@ -135,39 +154,65 @@ export function App() {
   async function onFiles(files: File[]) {
     setError("");
     const next = { ...sheets };
+    const memories: { state: MatchState; fileName: string }[] = [];
+    const errors: string[] = [];
     for (const f of files) {
       try {
         const data = await f.arrayBuffer();
         const memoryState = /\.xlsx?$/i.test(f.name) ? readState(data) : null;
         if (memoryState) {
-          setMemory({ state: memoryState, fileName: f.name });
-          setRoundMode((m) => (m === "broadcast" ? m : "late"));
+          memories.push({ state: memoryState, fileName: f.name });
           continue;
         }
         const sheet = readSheet(f.name, data);
         let role = sheet.role;
-        if (!role) role = !next.mentor ? "mentor" : !next.mentee ? "mentee" : "mentor";
+        if (!role) {
+          // Neither form recognized: accept it only if it has the columns every registration has.
+          const m = autoMap(sheet.headers, "mentor");
+          if (!("email" in m) || !("subjectArea" in m)) {
+            errors.push(`“${f.name}” does not look like a registration export (no email or subject area column).`);
+            continue;
+          }
+          role = !next.mentor ? "mentor" : !next.mentee ? "mentee" : "mentor";
+        }
         next[role] = applySavedMapping(sheet, role);
       } catch (e) {
-        setError(`“${f.name}” could not be read: ${(e as Error).message}`);
+        errors.push(`“${f.name}” could not be read: ${(e as Error).message}`);
       }
     }
+    if (memories.length) {
+      // Several result Excels: the newest state wins (the last round, then the latest save).
+      const last = (m: { state: MatchState }) => m.state.rounds[m.state.rounds.length - 1];
+      memories.sort((x, y) => last(y).index - last(x).index || last(y).date.getTime() - last(x).date.getTime());
+      setMemory(memories[0]);
+      setRoundMode((m) => (m === "broadcast" ? m : "late"));
+      setAutoMain(false);
+      if (memories.length > 1) {
+        errors.push(`${memories.length} result Excels were dropped. The newest one is used: ${memories[0].fileName}.`);
+      }
+    }
+    setError(errors.join(" "));
     setSheets(next);
     setSinceChoice(undefined);
+    // Only exports and nothing chosen yet: that is a main round.
+    if (!memories.length && (next.mentor || next.mentee)) chooseMainIfOpen();
   }
 
   function onDemo() {
-    const s = makeSample();
+    // In a late round: the same demo plus a few registrations from September.
+    const late = roundMode === "late";
+    const s = makeSample({ late });
     const toBuf = (rows: unknown[][]) => {
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows, { cellDates: true }), "Export");
       return XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
     };
     setSheets({
-      mentor: applySavedMapping(readSheet("DEMO Mentor Registration.xlsx", toBuf(s.mentors)), "mentor"),
-      mentee: applySavedMapping(readSheet("DEMO Mentee Registration.xlsx", toBuf(s.mentees)), "mentee"),
+      mentor: applySavedMapping(readSheet(`DEMO Mentor Registration${late ? " (September)" : ""}.xlsx`, toBuf(s.mentors)), "mentor"),
+      mentee: applySavedMapping(readSheet(`DEMO Mentee Registration${late ? " (September)" : ""}.xlsx`, toBuf(s.mentees)), "mentee"),
     });
     setSinceChoice(undefined);
+    chooseMainIfOpen();
   }
 
   function onMapping(role: Role, key: string, idx: number | null) {
@@ -335,6 +380,23 @@ export function App() {
       }));
   }
 
+  // What the result Excel would contain: pairs and withdrawals. A different value means "not saved".
+  const resultSig = useMemo(
+    () => JSON.stringify([pairs.map((p) => pairKey(p.mentorId, p.menteeId)).sort(), [...ctx.withdrawn].sort()]),
+    [pairs, ctx],
+  );
+  const unsaved = roundMode !== "broadcast" && pairs.length > 0 && step >= 2 && saved?.sig !== resultSig;
+  // Closing the tab with a result that is not saved: the browser asks first.
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
+
   function onExcel() {
     const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since);
     const wb = buildWorkbook({ mentors, mentees, pairs, unmatchedMentees: unmatchedMentees(), config, since, state: next, firstRound: ctx.firstRound });
@@ -342,7 +404,9 @@ export function App() {
     const label = roundSlug(ctx.roundIndex);
     const savedAt = next.rounds[next.rounds.length - 1].date;
     saveJson("lastSaved", { round: ctx.roundIndex, date: savedAt.toISOString() });
-    download(`MentorMatch_${today()}_${nowTime()}_${label}.xlsx`, workbookBytes(wb), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    const file = `MentorMatch_${today()}_${nowTime()}_${label}.xlsx`;
+    download(file, workbookBytes(wb), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    setSaved({ file, sig: resultSig });
   }
 
   const roundReady = roundMode === "main" || (roundMode === "late" && !!memory);
@@ -365,6 +429,14 @@ export function App() {
     const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since);
     return { recipients: recipientsFromState(next), source: `current result of this session (${roundLabel(ctx.roundIndex)}, not saved yet)` };
   }, [step, broadcastOnly, memory, ready, state, ctx, allMentors, allMentees, pairs, plan, since]);
+  // The semester belongs to the main round: its date from the memory, or today for a new main round.
+  // Best from the mentees' arrival dates; else from the date of the main round.
+  const semesterHint = useMemo(
+    () =>
+      (!broadcastOnly && semesterFromArrivals(importedMentees.map((m) => m.arrivalDate))) ||
+      suggestSemester((broadcastOnly ? memory?.state : state)?.rounds[0]?.date ?? new Date()),
+    [broadcastOnly, importedMentees, memory, state],
+  );
   const steps: [Step, string][] = [[1, "Load"], [2, "Check matching"], [3, "Mails & result"], [4, "Broadcast"]];
   const roundTag = broadcastOnly ? "Broadcast" : roundReady ? roundLabel(ctx.roundIndex) : "";
   const enabled = (n: Step) => n === 1 || (n === 4 ? broadcastReady : !broadcastOnly && ready);
@@ -382,7 +454,15 @@ export function App() {
             </div>
           </div>
         </div>
-        <button class="guide-btn" onClick={() => setShowGuide(true)}>? Guide</button>
+        <button
+          class="guide-btn"
+          onClick={() => {
+            setShowGuide(true);
+            closeWelcome();
+          }}
+        >
+          ? Guide
+        </button>
         <nav class="steps">
           {steps.map(([n, label]) => (
             <button class={cls(step === n && "active", !enabled(n) && "disabled")} disabled={!enabled(n)} onClick={() => setStep(n)}>
@@ -393,13 +473,35 @@ export function App() {
         </nav>
       </header>
       <main>
+        {step === 1 && welcome && !roundMode && (
+          <div class="card welcome">
+            <div>
+              <b>Welcome to MentorMatch.</b> It matches mentors and mentees from the BayernCollab exports and writes the mails
+              for you. New here? Read the short guide (2 minutes), or try everything with invented demo data first.
+            </div>
+            <div class="inline">
+              <button
+                class="primary"
+                onClick={() => {
+                  setShowGuide(true);
+                  closeWelcome();
+                }}
+              >
+                Open the guide
+              </button>
+              <button class="link" onClick={closeWelcome}>Hide</button>
+            </div>
+          </div>
+        )}
         {step === 1 && (
           <ImportStep
             sheets={sheets}
             imports={imports}
             roundMode={roundMode}
+            autoMain={autoMain && roundMode === "main"}
             onRoundMode={(m) => {
               setRoundMode(m);
+              setAutoMain(false);
               setSinceChoice(undefined);
             }}
             memory={memory}
@@ -463,10 +565,14 @@ export function App() {
             onMail={setMail}
             onExcel={onExcel}
             onBroadcast={() => setStep(4)}
+            saved={saved && { file: saved.file, current: saved.sig === resultSig }}
+            mailsOut={mailsOut}
+            semesterHint={semesterHint}
+            onMailsOut={() => setMailsOut(true)}
           />
         )}
         {step === 4 && broadcast && (
-          <BroadcastStep recipients={broadcast.recipients} source={broadcast.source} mail={mail} onMail={setMail} />
+          <BroadcastStep recipients={broadcast.recipients} source={broadcast.source} mail={mail} onMail={setMail} semesterHint={semesterHint} />
         )}
       </main>
       {showGuide && <Guide onClose={() => setShowGuide(false)} />}

@@ -14,7 +14,7 @@ import { DEFAULT_MAIL_SETTINGS, PLACEHOLDERS, defaultSeparator, emlZip, mailtoUr
 import { FIELD_NAME } from "../io/format";
 import { outlookPackage } from "../io/outlook";
 import { STATUS_NAME, type Status } from "../io/rounds";
-import { MailView } from "./ExportStep";
+import { MailView, SemesterCheck } from "./ExportStep";
 import { cls, copyText, download, nowTime, today } from "./util";
 
 interface Props {
@@ -23,6 +23,7 @@ interface Props {
   source: string;
   mail: MailSettings;
   onMail: (m: MailSettings) => void;
+  semesterHint: string;
 }
 
 export function BroadcastStep(p: Props) {
@@ -106,6 +107,7 @@ export function BroadcastStep(p: Props) {
 
       <div class="card">
         <h3>Text</h3>
+        {/\{\{semester\}\}/.test(t.subject + t.body) && <SemesterCheck mail={p.mail} onMail={p.onMail} hint={p.semesterHint} />}
         <div class="template">
           <div>
             <label>Subject<input value={t.subject} onInput={(e) => setTemplate("subject", (e.target as HTMLInputElement).value)} /></label>
@@ -128,7 +130,11 @@ export function BroadcastStep(p: Props) {
             {drafts[0] ? <MailView d={drafts[0]} /> : <p class="muted">No recipients selected.</p>}
           </div>
         </div>
-        {placeholdersLeft && <div class="alert soft">The text still has placeholders like [DATE] or [PLACE]. Please replace them.</div>}
+        {placeholdersLeft && (
+          <div class="alert">
+            <b>The text still has placeholders</b> like [DATE], [TIME] or [PLACE]. Replace them before you send.
+          </div>
+        )}
       </div>
 
       <div class="grid3">
@@ -176,9 +182,13 @@ export function BroadcastStep(p: Props) {
         </div>
       </div>
 
-      <div class="card">
+      <details class="card mail-list">
+        <summary>
+          <strong>Mails one by one ({drafts.length})</strong>
+          <span class="muted small"> · check each mail, or open them one by one{done.size > 0 && ` · ${done.size} opened`}</span>
+        </summary>
         <div class="card-head">
-          <h3>Mails one by one ({done.size}/{drafts.length} done)</h3>
+          <span />
           <div class="inline wrap">
             <button class="link small" disabled={!drafts.length} onClick={() => download(`MentorMatch-Broadcast_${stamp()}.zip`, emlZip(drafts), "application/zip")}>
               ⤓ as .eml drafts
@@ -227,7 +237,7 @@ export function BroadcastStep(p: Props) {
             );
           })}
         </ul>
-      </div>
+      </details>
     </section>
   );
 }

@@ -18,10 +18,11 @@ It reads the registration exports from BayernCollab (Confluence), matches intern
 
 - **Import** of the raw BayernCollab exports (xlsx/csv): column detection, repair of export quirks, filter for the current semester, duplicate handling.
 - **Matching with strict rules:** same field first; Math ↔ Informatics only if necessary; ECE only with ECE; a mentor gets a 2nd mentee only if nothing else works; on-time registrations before late ones.
-- **Explainable pairs:** every pair shows why it was made. Change, fix or release pairs by hand and re-optimize the rest.
+- **Explainable pairs:** every pair shows why it was made. *Needs a look* lists only the pairs with a problem. Change, swap, pin or release pairs by hand (with undo) and re-optimize the rest.
 - **Rounds with memory:** the result Excel remembers who is matched with whom, since when, who was told what and who withdrew. Late rounds keep existing pairs and send mails only for changes. Every save is a new version.
 - **Mails:** personal templates for matches, rejections, withdrawals and broadcasts. Send many at once with the **Outlook package** (drafts in Outlook, check, send all), or one by one.
-- **Safety checks** for stale files, old semesters, changed email addresses, people registered twice or in both roles.
+- **Safety checks** for stale files, a second main round, a wrong semester in the mails, unsaved results, changed email addresses, people registered twice or in both roles.
+- **Demo data** for a main round and a late round, to practice without real people.
 
 | Load | Mails & result | Broadcast |
 |---|---|---|

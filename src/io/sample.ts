@@ -19,19 +19,19 @@ export const HOBBIES = [
 ];
 
 const COUNTRIES: [string, string[], string[], string[]][] = [
-  // country, languages, first names, last names
-  ["Spain", ["Spanish", "Catalan"], ["Lucía", "Pablo", "Marta", "Javier"], ["García", "Fernández", "López"]],
-  ["Italy", ["Italian"], ["Giulia", "Marco", "Chiara", "Luca"], ["Rossi", "Bianchi", "Romano"]],
-  ["France", ["French"], ["Camille", "Louis", "Chloé", "Hugo"], ["Martin", "Bernard", "Dubois"]],
-  ["China", ["Chinese"], ["Wei", "Xin", "Yue", "Hao"], ["Wang", "Li", "Zhang"]],
-  ["India", ["Hindi", "Tamil"], ["Aarav", "Priya", "Rohan", "Ananya"], ["Sharma", "Iyer", "Patel"]],
-  ["Brazil", ["Portuguese"], ["Ana", "João", "Beatriz", "Lucas"], ["Silva", "Santos", "Oliveira"]],
-  ["Turkey", ["Turkish"], ["Elif", "Emre", "Zeynep", "Can"], ["Yılmaz", "Kaya", "Demir"]],
-  ["South Korea", ["Korean"], ["Ji-woo", "Min-jun", "Seo-yeon"], ["Kim", "Park", "Lee"]],
-  ["United States of America (USA)", ["English", "Spanish"], ["Emily", "Jacob", "Olivia"], ["Smith", "Johnson", "Brown"]],
-  ["Holland", ["Dutch"], ["Sanne", "Daan", "Lotte"], ["de Vries", "Jansen", "Bakker"]],
-  ["Mexico", ["Spanish"], ["Sofía", "Diego", "Valeria"], ["Hernández", "Martínez", "Ramírez"]],
-  ["Japan", ["Japanese"], ["Yuki", "Haruto", "Aoi"], ["Sato", "Suzuki", "Takahashi"]],
+  // country, languages, first names, last names (invented combinations)
+  ["Spain", ["Spanish", "Catalan"], ["Lucía", "Pablo", "Marta", "Javier", "Elena", "Sergio"], ["García", "Fernández", "López", "Navarro", "Ortega"]],
+  ["Italy", ["Italian"], ["Giulia", "Marco", "Chiara", "Luca", "Sara", "Matteo"], ["Rossi", "Bianchi", "Romano", "Greco", "Conti"]],
+  ["France", ["French"], ["Camille", "Louis", "Chloé", "Hugo", "Léa", "Théo"], ["Martin", "Bernard", "Dubois", "Moreau", "Laurent"]],
+  ["China", ["Chinese"], ["Wei", "Xin", "Yue", "Hao", "Jing", "Lei"], ["Wang", "Li", "Zhang", "Chen", "Liu"]],
+  ["India", ["Hindi", "Tamil"], ["Aarav", "Priya", "Rohan", "Ananya", "Kiran", "Meera"], ["Sharma", "Iyer", "Patel", "Nair", "Rao"]],
+  ["Brazil", ["Portuguese"], ["Ana", "João", "Beatriz", "Lucas", "Mariana", "Rafael"], ["Silva", "Santos", "Oliveira", "Souza", "Costa"]],
+  ["Turkey", ["Turkish"], ["Elif", "Emre", "Zeynep", "Can", "Deniz", "Burak"], ["Yılmaz", "Kaya", "Demir", "Şahin", "Aydın"]],
+  ["South Korea", ["Korean"], ["Ji-woo", "Min-jun", "Seo-yeon", "Ha-eun", "Do-yun"], ["Kim", "Park", "Lee", "Choi", "Jung"]],
+  ["United States of America (USA)", ["English", "Spanish"], ["Emily", "Jacob", "Olivia", "Noah", "Ava", "Ethan"], ["Smith", "Johnson", "Brown", "Miller", "Davis"]],
+  ["Holland", ["Dutch"], ["Sanne", "Daan", "Lotte", "Bram", "Fleur"], ["de Vries", "Jansen", "Bakker", "Visser", "Smit"]],
+  ["Mexico", ["Spanish"], ["Sofía", "Diego", "Valeria", "Mateo", "Ximena"], ["Hernández", "Martínez", "Ramírez", "Flores", "Morales"]],
+  ["Japan", ["Japanese"], ["Yuki", "Haruto", "Aoi", "Ren", "Hina"], ["Sato", "Suzuki", "Takahashi", "Tanaka", "Ito"]],
 ];
 const GERMAN_FIRST = ["Anna", "Lukas", "Lea", "Jonas", "Marie", "Felix", "Sophie", "Paul", "Laura", "Tim", "Hannah", "Max", "Julia", "Niklas", "Lena", "Simon"];
 const GERMAN_LAST = ["Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker", "Hoffmann", "Schulz", "Huber", "Maier"];
@@ -89,7 +89,11 @@ export const MENTEE_HEADERS = [
   "Hobby 1 *", "Hobby 2", "Hobby 3", "Arrival date *", "Would you prefer a mentor of your gender? *", "Additional information",
 ];
 
-export function makeSample(): { mentors: unknown[][]; mentees: unknown[][] } {
+/**
+ * Invented demo exports. With `late: true`, a few registrations after the main round (September) are added,
+ * so a late round can be tried: main round with the normal demo, then a late round with the late demo.
+ */
+export function makeSample(opts: { late?: boolean } = {}): { mentors: unknown[][]; mentees: unknown[][] } {
   const r = rng(42);
   const pick = <T,>(a: T[]): T => a[Math.floor(r() * a.length)];
   const pickN = <T,>(a: T[], n: number): T[] => {
@@ -101,6 +105,20 @@ export function makeSample(): { mentors: unknown[][]; mentees: unknown[][] } {
   const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 9 + Math.floor(r() * 10), Math.floor(r() * 60));
   const gender = () => (r() < 0.48 ? "female" : r() < 0.96 ? "male" : "inter / diverse");
   const used = new Set<string>();
+  // Every name once: a demo full of namesakes would look like double registrations.
+  const usedNames = new Set<string>();
+  const uniqueName = (firsts: string[], lasts: string[]): [string, string] => {
+    let first = pick(firsts);
+    let last = pick(lasts);
+    for (let i = 0; i < 30 && usedNames.has(`${first} ${last}`); i++) {
+      first = pick(firsts);
+      last = pick(lasts);
+    }
+    // Small name lists: take the first free combination.
+    for (const f of firsts) for (const l of lasts) if (usedNames.has(`${first} ${last}`) && !usedNames.has(`${f} ${l}`)) [first, last] = [f, l];
+    usedNames.add(`${first} ${last}`);
+    return [first, last];
+  };
   const email = (f: string, l: string) => {
     let e = `${f}.${l}`.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z.]/g, "");
     while (used.has(e)) e += Math.floor(r() * 10);
@@ -114,8 +132,7 @@ export function makeSample(): { mentors: unknown[][]; mentees: unknown[][] } {
   const addMentor = (i: number, created: Date) => {
     const f = fieldOf(i, [6, 8]);
     const intl = r() < 0.25 ? pick(COUNTRIES) : null;
-    const first = intl ? pick(intl[2]) : pick(GERMAN_FIRST);
-    const last = intl ? pick(intl[3]) : pick(GERMAN_LAST);
+    const [first, last] = intl ? uniqueName(intl[2], intl[3]) : uniqueName(GERMAN_FIRST, GERMAN_LAST);
     const langs = intl ? [...intl[1]] : r() < 0.6 ? pickN(["Spanish", "Französisch", "italiano", "English", "Chinese", "Portuguese"], 1 + Math.floor(r() * 2)) : [];
     const hob = pickN(HOBBIES, 1 + Math.floor(r() * 3));
     mentors.push([
@@ -125,7 +142,7 @@ export function makeSample(): { mentors: unknown[][]; mentees: unknown[][] } {
       langs[0] ?? "", langs[1] ?? "", langs[2] ?? "",
       r() < 0.3 ? pick(COUNTRIES)[0] : "",
       hob[0], hob[1] ?? "", hob[2] ?? "",
-      r() < 0.55 ? 1 : r() < 0.8 ? 2 : 3,
+      r() < 0.7 ? 1 : r() < 0.85 ? 2 : 3,
       day(2026, r() < 0.7 ? 9 : 10, 1 + Math.floor(r() * 28)),
       r() < 0.1 ? "Happy to help with apartment hunting!" : "",
     ]);
@@ -135,8 +152,7 @@ export function makeSample(): { mentors: unknown[][]; mentees: unknown[][] } {
   const addMentee = (i: number, created: Date) => {
     const f = fieldOf(i, [6, 8]);
     const c = pick(COUNTRIES);
-    const first = pick(c[2]);
-    const last = pick(c[3]);
+    const [first, last] = uniqueName(c[2], c[3]);
     const g = gender();
     const langs = [...c[1], ...(r() < 0.3 ? ["Deutsch"] : [])];
     const hob = pickN(HOBBIES, 1 + Math.floor(r() * 3));
@@ -169,5 +185,10 @@ export function makeSample(): { mentors: unknown[][]; mentees: unknown[][] } {
   dupM[0] = day(2026, 8, 16);
   dupM[17] = 2;
   mentors.push(dupM);
+  if (opts.late) {
+    // Late registrations after the main round (end of August).
+    for (let i = 0; i < 5; i++) addMentee(i * 3, day(2026, 9, 2 + i * 4));
+    for (let i = 0; i < 2; i++) addMentor(i * 9, day(2026, 9, 5 + i * 6));
+  }
   return { mentors, mentees };
 }

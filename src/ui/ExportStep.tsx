@@ -8,6 +8,7 @@ import {
   defaultSeparator,
   emlZip,
   mailtoUrl,
+  semesterDiffers,
   type Draft,
   type MailSettings,
   type TemplateKind,
@@ -28,6 +29,13 @@ interface Props {
   onMail: (m: MailSettings) => void;
   onExcel: () => void;
   onBroadcast: () => void;
+  /** File name of the last save in this session, and whether the result changed since then. */
+  saved: { file: string; current: boolean } | null;
+  /** true once mails of this round were downloaded or opened. */
+  mailsOut: boolean;
+  onMailsOut: () => void;
+  /** Semester that fits the date of the main round. */
+  semesterHint: string;
 }
 
 const KIND_NAME: Record<TemplateKind, string> = {
@@ -36,6 +44,14 @@ const KIND_NAME: Record<TemplateKind, string> = {
   mentorUnmatched: "Mentor without match",
   partnerWithdrew: "Partner withdrew",
   broadcast: "Broadcast",
+};
+/** Short names for the summary of this round's mails. */
+const KIND_COUNT: Record<TemplateKind, (n: number) => string> = {
+  match: (n) => `${n} match mail${n > 1 ? "s" : ""}`,
+  menteeUnmatched: (n) => `${n} to mentees without match`,
+  mentorUnmatched: (n) => `${n} to mentors without match`,
+  partnerWithdrew: (n) => `${n} “partner withdrew”`,
+  broadcast: (n) => `${n} broadcast`,
 };
 /** The round's kinds (the broadcast template is edited in the broadcast step). */
 const ROUND_KINDS: TemplateKind[] = ["match", "menteeUnmatched", "mentorUnmatched", "partnerWithdrew"];
@@ -65,7 +81,10 @@ export function ExportStep(p: Props) {
   const setTemplate = (field: "subject" | "body", value: string) =>
     p.onMail({ ...p.mail, templates: { ...p.mail.templates, [kind]: { ...t, [field]: value } } });
   const insert = (ph: string) => setTemplate("body", `${t.body}{{${ph}}}`);
-  const markDone = (id: string) => setDone(new Set(done).add(id));
+  const markDone = (id: string) => {
+    setDone(new Set(done).add(id));
+    p.onMailsOut();
+  };
   const toggleDone = (id: string) => {
     const n = new Set(done);
     if (n.has(id)) n.delete(id);
@@ -74,69 +93,130 @@ export function ExportStep(p: Props) {
   };
   const counts = (k: TemplateKind) => drafts.filter((d) => d.kind === k).length;
   const sample = drafts.find((d) => d.kind === kind);
+  const summary = ROUND_KINDS.filter((k) => counts(k) > 0).map((k) => KIND_COUNT[k](counts(k)));
+  const onPackage = () => {
+    download(`MentorMatch-Outlook_${roundSlug(p.roundIndex)}_${stamp()}.zip`, outlookPackage(drafts, `MentorMatch ${round} ${today()} ${nowTime()}`), "application/zip");
+    p.onMailsOut();
+  };
+  const onEml = () => {
+    download(`MentorMatch-Mails_${roundSlug(p.roundIndex)}_${stamp()}.zip`, emlZip(drafts), "application/zip");
+    p.onMailsOut();
+  };
 
   return (
     <section class="step">
-      <div class="grid2">
-        <div class="card">
-          <h3>1 · Send the mails of this round ({round})</h3>
-          <p class="muted small">
-            {p.roundIndex === 0
-              ? "Main round: every participant gets a mail, rejections too."
-              : "Only changes: new pairs, first rejections, and info mails when a partner withdrew. Nobody gets the same news twice."}
-          </p>
-          <div class="send-ways">
+      <div class="card finish">
+        <h3>Finish the {round} in two steps</h3>
+        <p class="muted small">
+          {p.roundIndex === 0
+            ? "Main round: every participant gets a mail, rejections too."
+            : "Only changes get a mail: new pairs, first rejections, and info mails when a partner withdrew. Nobody gets the same news twice."}
+        </p>
+        <SemesterCheck mail={p.mail} onMail={p.onMail} hint={p.semesterHint} />
+        <div class="grid2 finish-steps">
+          <div class={cls("finish-step", p.mailsOut && "ok")}>
+            <div class="fs-num">{p.mailsOut ? "✓" : "1"}</div>
             <div>
-              <b>Many mails, classic Outlook (Windows)</b>
-              <p class="muted small">
-                Download, unzip, double-click <i>START</i>. All mails appear as drafts in Outlook (folder <i>Drafts › MentorMatch …</i>).
-                Check them, then type SEND once – all are sent.
-              </p>
-              <button
-                disabled={!drafts.length}
-                onClick={() => download(`MentorMatch-Outlook_${roundSlug(p.roundIndex)}_${stamp()}.zip`, outlookPackage(drafts, `MentorMatch ${round} ${today()} ${nowTime()}`), "application/zip")}
-              >
-                ⤓ Outlook package ({drafts.length} mails)
-              </button>
+              <b>Send the mails</b>
+              {drafts.length ? (
+                <>
+                  <div class="chips">{summary.map((x) => <span class="chip">{x}</span>)}</div>
+                  <p class="muted small">
+                    Recommended for classic Outlook on Windows: download the package, unzip it, double-click <i>START</i>.
+                    All mails appear as drafts in Outlook. Check them, then type SEND once.
+                  </p>
+                  <button class="primary" onClick={onPackage}>⤓ Outlook package ({drafts.length} mails)</button>
+                  <details class="other-ways">
+                    <summary>Other ways</summary>
+                    <p class="muted small">
+                      <b>One by one:</b> open the list <i>Mails of this round</i> below and click <i>Open</i> for each mail –
+                      it opens in your default mail program (also on a Mac or in the new Outlook).
+                    </p>
+                    <p class="muted small">
+                      <b>.eml files:</b> each mail as a file that classic Outlook opens as an unsent draft.{" "}
+                      <button class="link small" onClick={onEml}>⤓ {drafts.length} .eml drafts</button>
+                    </p>
+                  </details>
+                </>
+              ) : (
+                <p class="muted small">No mails in this round – nothing has changed for anybody.</p>
+              )}
             </div>
+          </div>
+          <div class={cls("finish-step", p.saved?.current && "ok")}>
+            <div class="fs-num">{p.saved?.current ? "✓" : "2"}</div>
             <div>
-              <b>One by one</b>
+              <b>Save the result Excel</b>
               <p class="muted small">
-                <i>Open</i> in the list below creates the mail in your default mail program. Read it, click Send. Or download
-                all as <code>.eml</code> drafts.
+                The Excel is the <b>memory</b> of the app: who is matched with whom, who was told what, who withdrew. The next
+                round needs the <b>newest</b> file. Every save is a new version with date and time in the name – keep all
+                versions in one team folder.
               </p>
-              <button disabled={!drafts.length} onClick={() => download(`MentorMatch-Mails_${roundSlug(p.roundIndex)}_${stamp()}.zip`, emlZip(drafts), "application/zip")}>
-                ⤓ {drafts.length} .eml drafts
-              </button>
+              {drafts.length > 0 && !p.mailsOut && (
+                <p class="small warn-text">⚠ The mails of this round are not sent yet. The Excel records them as sent.</p>
+              )}
+              <button class="primary" onClick={p.onExcel}>⤓ Save result Excel</button>
+              {p.saved && p.saved.current && (
+                <p class="small ok-text">✓ Saved as <b>{p.saved.file}</b>. Load this file in the next round.</p>
+              )}
+              {p.saved && !p.saved.current && (
+                <p class="small warn-text">⚠ Changed since the last save ({p.saved.file}). Save again, so the newest file is right.</p>
+              )}
             </div>
           </div>
         </div>
-        <div class="card save-card">
-          <h3>2 · Close the round: save the result Excel</h3>
-          <p class="small">
-            This Excel is the <b>memory</b> of the app: who is matched with whom, since when, who was told what, who withdrew.
-            The next late round needs the <b>newest</b> file. Date and time are in the file name, so every save is a new
-            version. Keep all versions in one fixed folder (e.g. the team drive) and do not delete old ones – then you can
-            always undo a mistake.
-          </p>
-          <p class="muted small">Save it when the mails of this round are sent.</p>
-          {drafts.length > done.size && (
-            <p class="small warn-text">
-              ⚠ {drafts.length - done.size} of {drafts.length} mails are not marked as done. The Excel records all mails of
-              this round as sent.
-            </p>
-          )}
-          <button class="primary" onClick={p.onExcel}>⤓ Save result Excel ({round})</button>
+      </div>
+
+      <details class="card mail-list" open={drafts.length > 0 && drafts.length <= 8}>
+        <summary>
+          <strong>Mails of this round ({drafts.length})</strong>
+          <span class="muted small"> · check each mail, or send them one by one{done.size > 0 && ` · ${done.size} opened`}</span>
+        </summary>
+        <div class="inline wrap mail-tools">
+          {ROUND_KINDS.map((k) => (
+            <label class="check small">
+              <input type="checkbox" checked={include[k]} onChange={(e) => setInclude({ ...include, [k]: (e.target as HTMLInputElement).checked })} />
+              {KIND_NAME[k]} ({include[k] ? counts(k) : 0})
+            </label>
+          ))}
+          <label class="small">
+            Separator{" "}
+            <select value={sep} onChange={(e) => setSep((e.target as HTMLSelectElement).value)}>
+              <option value=";">; (Outlook on Windows)</option>
+              <option value=",">, (Mac, new Outlook, others)</option>
+            </select>
+          </label>
         </div>
-      </div>
-
-      <div class="card inline-card">
-        <span>
-          <b>Broadcast mail</b> <span class="muted small">– e.g. an invitation to a get-together, also to people without a match.</span>
-        </span>
-        <button onClick={p.onBroadcast}>Write a broadcast mail →</button>
-      </div>
-
+        {done.size > 0 && <div class="progress"><span style={{ width: `${drafts.length ? (done.size / drafts.length) * 100 : 0}%` }} /></div>}
+        <ul class="mails">
+          {!drafts.length && <li class="muted">No mails in this round – nothing has changed.</li>}
+          {drafts.map((d) => {
+            const url = mailtoUrl(d, sep);
+            const long = url.length > MAILTO_SAFE_LENGTH;
+            return (
+              <li class={cls(done.has(d.id) && "done")}>
+                <input type="checkbox" checked={done.has(d.id)} onChange={() => toggleDone(d.id)} title="Done" />
+                <div class="mail-main" onClick={() => setPreview(preview === d.id ? null : d.id)}>
+                  <div class="name">{d.title}</div>
+                  <div class="sub">{d.to.join(", ")}{d.cc.length > 0 && ` · CC ${d.cc.join(", ")}`}</div>
+                  {preview === d.id && <MailView d={d} />}
+                </div>
+                {long && <span class="chip bad" title="Some mail programs cut such long links. Use Copy, the Outlook package or the .eml drafts.">long</span>}
+                <a class="btn" href={url} onClick={() => markDone(d.id)}>Open</a>
+                <button
+                  onClick={async () => {
+                    await copyText(`To: ${d.to.join("; ")}\n${d.cc.length ? `CC: ${d.cc.join("; ")}\n` : ""}Subject: ${d.subject}\n\n${d.body}`);
+                    setCopied(d.id);
+                    setTimeout(() => setCopied(""), 1500);
+                  }}
+                >
+                  {copied === d.id ? "Copied ✓" : "Copy"}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </details>
       <details class="card">
         <summary><strong>Edit templates & sender</strong> <span class="muted small">· saved in this browser</span></summary>
         <div class="settings-grid">
@@ -154,13 +234,6 @@ export function ExportStep(p: Props) {
           <label class="check"><input type="checkbox" checked={p.mail.ccProgram} onChange={(e) => p.onMail({ ...p.mail, ccProgram: (e.target as HTMLInputElement).checked })} /> Program address in CC</label>
           <label class="check" title="Only if you may send on behalf of this address">
             <input type="checkbox" checked={p.mail.setFrom} onChange={(e) => p.onMail({ ...p.mail, setFrom: (e.target as HTMLInputElement).checked })} /> Send on behalf of the program address (Outlook package and .eml)
-          </label>
-          <label>
-            Separator between recipients
-            <select value={sep} onChange={(e) => setSep((e.target as HTMLSelectElement).value)}>
-              <option value=";">; (Outlook on Windows)</option>
-              <option value=",">, (Mac, new Outlook, others)</option>
-            </select>
           </label>
         </div>
 
@@ -193,54 +266,28 @@ export function ExportStep(p: Props) {
         </div>
       </details>
 
-      <div class="card">
-        <div class="card-head">
-          <h3>Mails {round} ({done.size}/{drafts.length} done)</h3>
-          <div class="inline wrap">
-            {ROUND_KINDS.map((k) => (
-              <label class="check small">
-                <input type="checkbox" checked={include[k]} onChange={(e) => setInclude({ ...include, [k]: (e.target as HTMLInputElement).checked })} />
-                {KIND_NAME[k]} ({include[k] ? counts(k) : 0})
-              </label>
-            ))}
-            {drafts.length > 0 && (
-              <button class="link small" onClick={() => setDone(new Set(drafts.map((d) => d.id)))} title="E.g. after sending everything with the Outlook package">
-                Mark all as done
-              </button>
-            )}
-          </div>
-        </div>
-        <div class="progress"><span style={{ width: `${drafts.length ? (done.size / drafts.length) * 100 : 0}%` }} /></div>
-        <ul class="mails">
-          {!drafts.length && <li class="muted">No mails in this round – nothing has changed.</li>}
-          {drafts.map((d) => {
-            const url = mailtoUrl(d, sep);
-            const long = url.length > MAILTO_SAFE_LENGTH;
-            return (
-              <li class={cls(done.has(d.id) && "done")}>
-                <input type="checkbox" checked={done.has(d.id)} onChange={() => toggleDone(d.id)} title="Done" />
-                <div class="mail-main" onClick={() => setPreview(preview === d.id ? null : d.id)}>
-                  <div class="name">{d.title}</div>
-                  <div class="sub">{d.to.join(", ")}{d.cc.length > 0 && ` · CC ${d.cc.join(", ")}`}</div>
-                  {preview === d.id && <MailView d={d} />}
-                </div>
-                {long && <span class="chip bad" title="Some mail programs cut such long links. Use Copy, the Outlook package or the .eml drafts.">long</span>}
-                <a class="btn" href={url} onClick={() => markDone(d.id)}>Open</a>
-                <button
-                  onClick={async () => {
-                    await copyText(`To: ${d.to.join("; ")}\n${d.cc.length ? `CC: ${d.cc.join("; ")}\n` : ""}Subject: ${d.subject}\n\n${d.body}`);
-                    setCopied(d.id);
-                    setTimeout(() => setCopied(""), 1500);
-                  }}
-                >
-                  {copied === d.id ? "Copied ✓" : "Copy"}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+      <div class="card inline-card">
+        <span>
+          <b>Broadcast mail</b> <span class="muted small">– e.g. an invitation to a get-together, also to people without a match.</span>
+        </span>
+        <button onClick={p.onBroadcast}>Write a broadcast mail →</button>
       </div>
+
     </section>
+  );
+}
+
+/** The mails name the semester. A text from last semester is easy to miss, so it is checked here. */
+export function SemesterCheck({ mail, onMail, hint }: { mail: MailSettings; onMail: (m: MailSettings) => void; hint: string }) {
+  if (!semesterDiffers(mail.semester, hint)) {
+    return <p class="small muted">The mails name the <b>{mail.semester}</b>. Signature: <i>{mail.signature}</i>.</p>;
+  }
+  return (
+    <div class="alert soft">
+      <b>Right semester?</b> The mails name the <b>{mail.semester || "(empty)"}</b>, but this round fits the <b>{hint}</b>.{" "}
+      <button class="small-btn" onClick={() => onMail({ ...mail, semester: hint })}>Use “{hint}”</button>
+      <span class="muted small"> · or change it under <i>Edit templates & sender</i>.</span>
+    </div>
   );
 }
 

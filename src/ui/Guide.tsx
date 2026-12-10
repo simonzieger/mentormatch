@@ -19,19 +19,21 @@ export function Guide({ onClose }: { onClose: () => void }) {
 
         <h3>Main round – once, after the registration deadline</h3>
         <ol>
-          <li>Choose <b>Main round</b>. Drop both BayernCollab exports (mentors, mentees).</li>
+          <li>Download both registration exports from BayernCollab (mentors and mentees) and drop them into the app.</li>
           <li>Check the date under <i>Use only current registrations</i>. Follow any yellow hint.</li>
-          <li>Check the pairs. Click a pair to open it. <i>Change mentor</i> or <i>Change mentee</i> (also swaps two mentees between two mentors), release the pair, or mark that somebody left. 📌 pins a pair. Every change can be undone.</li>
-          <li>Send the mails – everybody gets one, rejections too.</li>
-          <li><b>Save result Excel</b> into the team folder.</li>
+          <li>
+            <b>Check matching:</b> click <i>Needs a look</i>. It lists only pairs with a problem (other field, a wish not met,
+            a late mentor). Click a row to change the mentor or the mentee. 📌 pins a pair. Every change can be undone.
+          </li>
+          <li><b>Mails & result:</b> ① download the Outlook package and send the mails, ② save the result Excel.</li>
         </ol>
 
         <h3>Late round – new registrations or withdrawals</h3>
         <ol>
-          <li>Choose <b>Late round</b>. Drop both new exports <b>and</b> the newest result Excel.</li>
+          <li>Drop both <b>new</b> exports <b>and</b> the newest result Excel. The app switches to <i>Late round</i> by itself.</li>
           <li>Existing pairs stay. Only new people and free places are matched. On-time registrations come first.</li>
-          <li>Somebody left? Open the pair → <i>… left the program</i>. Only the partner gets a new partner (if possible) and an info mail; all other pairs stay.</li>
-          <li>Send the mails – only changes get a mail. Then save the result Excel (new version).</li>
+          <li>Somebody left? Click the pair → <i>… left the program</i>. Only the partner gets a new partner (if possible) and an info mail.</li>
+          <li>Send the mails (only changes get a mail), then save the result Excel – a new version.</li>
         </ol>
         <p class="muted small">People who are only missing in the export are not withdrawn. Nothing changes for them.</p>
 
@@ -48,8 +50,14 @@ export function Guide({ onClose }: { onClose: () => void }) {
           <li>Open classic Outlook. Double-click <b>START - Put mails into Outlook.cmd</b>.<br />
             <span class="muted small">“Windows protected your PC” → More info → Run anyway. Outlook asks for access → Allow.</span></li>
           <li>Check the drafts in <i>Drafts › MentorMatch …</i>. Edit or delete single ones.</li>
-          <li>In the black window type <b>SEND</b> + Enter. Then in the app: <i>Mark all as done</i> → <i>Save result Excel</i>.</li>
+          <li>In the black window type <b>SEND</b> + Enter.</li>
         </ol>
+
+        <h3>Practice first</h3>
+        <p class="small">
+          <i>Try it with demo data</i> runs a main round with invented people. Save its result Excel, then choose <i>Late round</i>,
+          click <i>Practice: demo exports with late registrations</i> and drop that Excel – a full late round to try withdrawals.
+        </p>
 
         <p class="muted small">
           Privacy: files are read only in this browser; nothing is uploaded. The result Excel contains personal data – keep it

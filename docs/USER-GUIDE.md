@@ -17,16 +17,17 @@ It is **one file**: `MentorMatch.html`. Double-click it. It opens in your browse
 
 - Download both exports from BayernCollab: **mentor registrations** and **mentee registrations** (Excel or CSV).
 - For a late round or a broadcast mail: find the **newest result Excel** in the team folder.
+- First time? Click **Try it with demo data** and play through a round with invented people. Nothing is sent.
 
 ---
 
 ## Main round (once per semester, after the registration deadline)
 
-1. Open `MentorMatch.html`. Choose **Main round**.
-2. Drop both exports into the window.
+1. Open `MentorMatch.html` and drop both exports into the window. The app chooses **Main round** by itself.
+2. Check the box at the top: it says *Main round*. If it warns that a round was already saved in this browser, you probably want a late round instead.
 3. Check the date under **Use only current registrations**. The export contains all semesters; the app suggests the start of the current one.
 4. If a yellow box appears (unknown subject area, possible duplicates), follow its instructions.
-5. **Continue to matching.** Check the pairs. Each pair shows why it was made.
+5. **Continue to matching.** Click **Needs a look**: it lists only the pairs with a problem – another field (Math↔Informatics), a same-gender or German wish not met, a mentor who arrives 2+ weeks after the mentee, or a mentor over capacity. Often there is no better partner; then keep the pair. Each pair shows why it was made (green = in common, orange = problem).
    - **Click a pair** (or *Edit ›*). A panel opens with both people in detail:
      - **Change mentor** – a list of fitting mentors with free places, best first. *Choose* makes the change and pins it.
      - **Change mentee** – the same from the mentor's side. Mentees without a mentor come first. If you pick a mentee who already has a mentor, the two mentors **swap** (the panel says exactly what happens before you click). If the mentor has a free place, you can also *add* the mentee as an extra one.
@@ -35,8 +36,11 @@ It is **one file**: `MentorMatch.html`. Double-click it. It opens in your browse
    - **📌** in the table pins a pair: it stays when you click *Re-optimize the rest*.
    - Every change shows a notice at the bottom with **Undo**.
    - Mentees without a mentor: click *Find a mentor ›*. Mentors without a mentee: click the name → *Give … a mentee*.
-6. **Continue to mails & result.** Send the mails (see *Sending many mails* below).
-7. **Save result Excel.** Put it into the team folder.
+6. **Continue to mails & result.** The page has two steps:
+   - **① Send the mails** – download the Outlook package (see *Sending many mails* below). Check the line above it: the mails name the semester; if the app suggests another one, click *Use …*.
+   - **② Save the result Excel** – put it into the team folder. A green tick shows the file name. If you change something afterwards, the app asks you to save again.
+
+If you close the browser tab with a result that is not saved, the browser asks first.
 
 Everybody gets a mail: matches, and rejections for people without a partner.
 
@@ -46,11 +50,12 @@ Everybody gets a mail: matches, and rejections for people without a partner.
 
 Use it when new people register, or when somebody withdraws. Also for a single person.
 
-1. Choose **Late round**.
-2. Drop both **new** exports **and** the **newest result Excel**.
+1. Drop both **new** exports **and** the **newest result Excel**. The app switches to **Late round** by itself. (If you drop several result Excels, it takes the newest.)
+2. If the box says *Main round was chosen because no result Excel was dropped*: you forgot the Excel – drop it too.
 3. Check the box *Memory loaded*: it shows the state of the file (round, date, time). New people are counted.
 4. Matching: pairs from earlier rounds stay as they are. Only new people and free places are matched.
    **On-time registrations come first**, then earlier late registrations, then newer ones.
+   The table first shows only **New in this round**; *All pairs* shows the rest.
 5. Send the mails. **Only changes get a mail** – nobody gets the same news twice.
 6. **Save result Excel** (new version).
 
@@ -85,7 +90,7 @@ Works with **classic Outlook on Windows**.
    - Outlook asks whether a program may send mails → **Allow**.
 3. All mails appear as drafts in **Drafts › MentorMatch …**. Check them. Change or delete single drafts if needed.
 4. Back in the black window, type **SEND** and press Enter. All drafts in that folder are sent.
-5. In the app, click **Mark all as done**, then **Save result Excel**.
+5. In the app, click **Save result Excel**.
 
 No classic Outlook? Use **Open** for each mail (fine up to ~50), the `.eml` drafts, or the Word mail merge (broadcast only).
 
@@ -103,5 +108,14 @@ No classic Outlook? Use **Open** for each mail (fine up to ~50), the `.eml` draf
 | *Older than 5 months* | Wrong semester? For a new semester, choose *Main round*. |
 | *Hobbies cannot be compared* | The BayernCollab form exports IDs. Fix the form (see form recommendations). |
 | A mail bounces | Correct the address in BayernCollab. In the next late round, confirm *Same person*. |
+| *Right semester?* | The mail text names another semester than the data. Click *Use …*, or fix it under *Edit templates & sender*. |
+| *Is this really a new semester?* | A round was already saved in this browser. For new registrations, choose *Late round* and drop the newest result Excel. |
+| *… does not look like a registration export* | You dropped another file. Use the BayernCollab export. |
+
+## Practice a late round
+
+1. *Try it with demo data* → check the matching → save the result Excel.
+2. Reload the page, choose **Late round**, click **Practice: demo exports with late registrations**, and drop the Excel from step 1.
+3. Five mentees and two mentors registered late. Try *… left the program* on a pair and look at the mails.
 
 **One person per semester runs the rounds.** If two people work in parallel with different Excel files, the memory splits.

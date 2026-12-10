@@ -35,6 +35,34 @@ export interface MailSettings {
   templates: Record<TemplateKind, Template>;
 }
 
+/**
+ * The semester a round belongs to, from the date of its main round.
+ * Registrations for the winter semester close in summer, late rounds run until October;
+ * registrations for the summer semester close in winter.
+ */
+export function suggestSemester(mainRound: Date): string {
+  const y = mainRound.getFullYear();
+  const m = mainRound.getMonth() + 1;
+  if (m >= 4 && m <= 10) return `winter semester ${y}/${String((y + 1) % 100).padStart(2, "0")}`;
+  return `summer semester ${m >= 11 ? y + 1 : y}`;
+}
+
+/**
+ * The semester from the mentees' arrival dates (the middle one): arrival from July -> winter semester,
+ * up to June -> summer semester. Better than the date of the round; null without arrival dates.
+ */
+export function semesterFromArrivals(dates: (Date | null)[]): string | null {
+  const known = dates.filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime());
+  if (!known.length) return null;
+  const mid = known[Math.floor(known.length / 2)];
+  const y = mid.getFullYear();
+  return mid.getMonth() + 1 >= 7 ? `winter semester ${y}/${String((y + 1) % 100).padStart(2, "0")}` : `summer semester ${y}`;
+}
+
+/** true if the semester text names another semester than the suggestion (case and spaces do not count). */
+export const semesterDiffers = (text: string, suggestion: string) =>
+  text.toLowerCase().replace(/\s+/g, " ").trim() !== suggestion.toLowerCase();
+
 export const DEFAULT_MAIL_SETTINGS: MailSettings = {
   semester: "winter semester 2026/27",
   signature: "Your CIT Mentoring Team",

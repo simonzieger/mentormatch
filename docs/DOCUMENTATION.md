@@ -172,6 +172,8 @@ source ─(1, priority)─► mentee ─(1, cost of pair)─► mentor ─(1 per
 
 **Fixed and forbidden pairs.** Pairs from earlier rounds and pairs the user pinned are placed first and use up places. Pairs the user released are excluded.
 
+**Needs a look.** The review step has a view with only the pairs that need a human decision (`src/io/attention.ts`): a manual pair against the rules, another field, a same-gender or German wish not met, a mentor who is available 14 or more days after the mentee arrives, or a mentor over capacity. Small things (an age gap, a few days later) are left out on purpose, so the list stays short. In a late round, the table starts with *New in this round*.
+
 **Manual changes in the review step.** Each pair opens in a side panel. *Change mentor* lists mentors in the order of the rules (fitting, same field, free place, score) and pins the choice. *Change mentee* works from the mentor's side (mentees without a mentor first, then same field, on time, score): choosing a mentee who has another mentor X swaps the two mentees if the old mentee fits X; otherwise the old mentee becomes unmatched. Mentees in pairs from earlier rounds are never offered. With a free place, the mentee can also be added as an extra mentee. The logic is in `src/io/manual.ts`; the panel shows its preview before the click. *Release this pair* keeps both people and forbids the pair. *… left the program* marks a withdrawal: all current pairs are kept and only the open people (the partner) are matched again, so nothing else moves. Every change can be undone (last 20 steps).
 
 The engine (`src/engine/`) is a dependency-free TypeScript library and can be used without the UI.
@@ -184,7 +186,7 @@ The engine (`src/engine/`) is a dependency-free TypeScript library and can be us
 
 | Sheet | Content |
 |---|---|
-| Matches | one row per active pair: pair since, new in this round, program, both people, score, shared hobbies/languages, notes, load of the mentor |
+| Matches | one row per active pair: pair since, new in this round, program, both people, score, shared hobbies/languages, notes, load of the mentor, chosen by hand (in this round) |
 | Mentees without match | with the reason |
 | Mentors | capacity, assigned mentees |
 | **Status** | **memory:** one row per person |
@@ -219,11 +221,16 @@ A late round without changes produces no mails.
 
 ### 7.4 Safety checks
 
-- Explicit choice of the mode (main / late / broadcast) before anything else.
+- The mode follows the files: a result Excel → late round; only exports → main round, with a visible note that the main round was chosen because no result Excel was dropped. The user can always change it.
+- Warning in a main round if a round was already saved in this browser in the last 5 months (a second main round would mail everybody again).
+- Several result Excels dropped at once: the one with the latest round (then the latest save) is used, with a note.
+- A file without an email or subject-area column is refused instead of replacing an export.
 - Version name with date and time; old versions stay.
 - Warning if a newer state was saved in this browser than the loaded file.
 - Warning if the loaded file is older than 5 months.
-- Warning if not all mails are marked as done before saving.
+- Warning before saving if the mails of the round were not downloaded or opened yet; green confirmation with the file name after saving; a note if the result changed after the last save.
+- The browser asks before the tab is closed while a result is not saved.
+- Semester check: the semester in the mail text is compared with the semester of the data (the middle arrival date of the mentees: from July → winter semester, else summer semester; without arrival dates, the date of the main round). A mismatch shows a one-click fix.
 - Suggestion to merge a person whose email changed (same name, old address missing, new address new).
 
 ---
@@ -326,7 +333,10 @@ src/
     email.ts       templates, mailto, .eml
     outlook.ts     Outlook package (PowerShell)
     broadcast.ts   broadcast recipients and mails
-    sample.ts      invented demo data
+    manual.ts      manual changes from the mentor's side (swap, take over, add)
+    openReasons.ts why a person is without a partner
+    attention.ts   which pairs need a look
+    sample.ts      invented demo data (with late registrations for practice)
   ui/          Preact interface (one component per step)
 ```
 
@@ -337,7 +347,7 @@ src/
 | `npm test` | unit and scenario tests (vitest) |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | `dist/MentorMatch.html` – the single file to share |
-| `npm run sample` | demo exports in `sample/` |
+| `npm run sample` | demo exports in `sample/` (also a version with late registrations from September) |
 
 **Release:** on GitHub, *Releases → Draft a new release*, create a tag like `v1.0.0`, write what changed, *Publish*. The workflow `.github/workflows/release.yml` then runs the tests, builds the app and attaches `MentorMatch.html` to the release (takes about a minute). Colleagues download it from the release page. If the file does not appear (GitHub sometimes misses the event, e.g. during an Actions outage), open *Actions → Attach MentorMatch.html to release → Run workflow* and enter the tag.
 

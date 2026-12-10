@@ -7,6 +7,7 @@ import { roundLabel, type EmailChange, type MatchState, type RoundContext } from
 import type { RoundMode } from "./App";
 import { cls, isoDate, loadJson } from "./util";
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ROLE_NAME: Record<Role, string> = { mentor: "Mentors", mentee: "Mentees" };
 
 interface Props {
@@ -25,6 +26,8 @@ interface Props {
   fieldValues: Record<string, Field | "">;
   onFieldValue: (key: string, field: Field | "") => void;
   roundMode: RoundMode | null;
+  /** The app chose the main round, because no result Excel was dropped. */
+  autoMain?: boolean;
   onRoundMode: (m: RoundMode) => void;
   memory: { state: MatchState; fileName: string } | null;
   onClearMemory: () => void;
@@ -41,7 +44,7 @@ interface Props {
 export function ImportStep(p: Props) {
   const [drag, setDrag] = useState(false);
   const missingText = !p.roundMode
-    ? "Choose what you want to do above."
+    ? "Drop the files above – or first choose what you want to do."
     : p.roundMode === "broadcast"
       ? "The newest result Excel is missing."
       : p.roundMode === "late" && !p.memory
@@ -90,7 +93,15 @@ export function ImportStep(p: Props) {
         </span>
       </label>
       <div class="drop-foot">
-        <button class="link" onClick={p.onDemo}>Try it with demo data</button>
+        {p.roundMode === "late" ? (
+          <button class="link" onClick={p.onDemo} title="Use it with the result Excel of a demo main round">
+            Practice: demo exports with late registrations
+          </button>
+        ) : p.roundMode !== "broadcast" ? (
+          <button class="link" onClick={p.onDemo}>Try it with demo data</button>
+        ) : (
+          <span />
+        )}
         <span class="muted">🔒 Files are read only in this browser. Nothing is uploaded.</span>
       </div>
       {p.error && <div class="alert">{p.error}</div>}
@@ -150,7 +161,7 @@ function FileCard({ role, sheet, result, ...p }: Props & { role: Role; sheet?: S
       <div class="muted small">
         current {ROLE_NAME[role].toLowerCase()} of {sheet.rows.length} rows
         {result && result.filteredByDate > 0 && <> · {result.filteredByDate} older ones hidden</>}
-        {result && result.duplicates > 0 && <> · {result.duplicates} duplicates (newest counts)</>}
+        {result && result.duplicates > 0 && <> · {result.duplicates} {result.duplicates > 1 ? "duplicates" : "duplicate"} (newest counts)</>}
       </div>
       <div class="chips">
         {[...byField].map(([f, n]) => (
@@ -162,13 +173,9 @@ function FileCard({ role, sheet, result, ...p }: Props & { role: Role; sheet?: S
       )}
       {result && result.sameName.length > 0 && (
         <div class="alert soft">
-          <b>Same name, different email</b> – registered twice?
-          <ul class="tight">
-            {result.sameName.map((g) => (
-              <li>{g.name}: {g.emails.join(", ")}</li>
-            ))}
-          </ul>
-          If it is the same person, delete one registration in BayernCollab. Otherwise do nothing.
+          <b>Same name, different email</b> ({result.sameName.length}) – registered twice? If it is the same person, delete
+          one registration in BayernCollab. Otherwise do nothing.
+          <SameNameList groups={result.sameName} />
         </div>
       )}
       {result && result.unknownFields.length > 0 && (
@@ -247,6 +254,23 @@ function FileCard({ role, sheet, result, ...p }: Props & { role: Role; sheet?: S
   );
 }
 
+function SameNameList({ groups }: { groups: { name: string; emails: string[] }[] }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? groups : groups.slice(0, 3);
+  return (
+    <>
+      <ul class="tight">
+        {shown.map((g) => (
+          <li>{g.name}: {g.emails.join(", ")}</li>
+        ))}
+      </ul>
+      {groups.length > 3 && (
+        <button class="link small" onClick={() => setAll(!all)}>{all ? "Show less" : `Show all ${groups.length}`}</button>
+      )}
+    </>
+  );
+}
+
 function RoundCard(p: Props) {
   const st = p.memory?.state;
   const last = st?.rounds[st.rounds.length - 1];
@@ -284,6 +308,19 @@ function RoundCard(p: Props) {
           </span>
         </label>
       </div>
+      {p.autoMain && !(saved && Date.now() - new Date(saved.date).getTime() < 150 * 86400000) && (
+        <div class="alert soft">
+          <b>Main round</b> was chosen because no result Excel was dropped. Is this a late round? Then also drop the newest
+          result Excel (<code>MentorMatch_date_time_….xlsx</code>).
+        </div>
+      )}
+      {p.roundMode === "main" && saved && Date.now() - new Date(saved.date).getTime() < 150 * 86400000 && (
+        <div class="alert">
+          <b>Is this really a new semester?</b> In this browser, the {roundLabel(saved.round)} was already saved on{" "}
+          {fmtDateTime(new Date(saved.date))}. A main round starts from scratch and sends a mail to <b>everybody</b> again.
+          For new registrations or withdrawals, choose <b>Late round</b>.
+        </div>
+      )}
       {(p.roundMode === "late" || p.roundMode === "broadcast") && !st && (
         <div class="alert soft">
           Drop the newest result Excel (<code>MentorMatch_date_time_….xlsx</code>) below{p.roundMode === "late" && ", together with both exports"}.
@@ -298,7 +335,7 @@ function RoundCard(p: Props) {
           </div>
           <div class="muted small">
             State: {roundLabel(last.index)} of {fmtDateTime(last.date)} · {st.pairs.length} pairs ·{" "}
-            {count("mentee", "unmatched")} mentees and {count("mentor", "unmatched")} mentors without match ·{" "}
+            {plural(count("mentee", "unmatched"), "mentee")} and {plural(count("mentor", "unmatched"), "mentor")} without match ·{" "}
             {count("mentee", "withdrawn") + count("mentor", "withdrawn")} withdrawn
           </div>
           {Date.now() - last.date.getTime() > 150 * 86400000 && (
@@ -324,8 +361,8 @@ function RoundCard(p: Props) {
           {p.roundMode === "late" && (p.imports.mentor || p.imports.mentee) && (
             <div class="chips">
               <span class="chip good">This round: {roundLabel(p.ctx.roundIndex)}</span>
-              <span class={cls("chip", p.ctx.newMentees > 0 && "good")}>{p.ctx.newMentees} new mentees</span>
-              <span class={cls("chip", p.ctx.newMentors > 0 && "good")}>{p.ctx.newMentors} new mentors</span>
+              <span class={cls("chip", p.ctx.newMentees > 0 && "good")}>{plural(p.ctx.newMentees, "new mentee")}</span>
+              <span class={cls("chip", p.ctx.newMentors > 0 && "good")}>{plural(p.ctx.newMentors, "new mentor")}</span>
               {p.ctx.missing.length > 0 && (
                 <span class="chip bad" title={p.ctx.missing.map((m) => `${m.firstName} ${m.lastName} (${m.email})`).join("\n")}>
                   {p.ctx.missing.length} missing in the export → no change for them

@@ -76,13 +76,14 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
       shared(p, "hobby"), shared(p, "language"),
       notes.join("; "),
       `${load.get(mr.id)} of ${mr.capacity}`,
-      p.locked ? "yes" : "",
+      // Pairs from earlier rounds are locked by the app, not by hand.
+      p.locked && since === round ? "yes" : "",
     ];
   });
   const matches = sheet(
     ["Pair since", "New in this round", "Program", "Mentor first name", "Mentor last name", "Mentor email", "Mentor field", "Mentor study program",
       "Mentee first name", "Mentee last name", "Mentee email", "Mentee field", "Mentee study program", "Mentee nationality", "Mentee home university",
-      "Mentee arrival", "Mentor available from", "Score", "Shared hobbies", "Shared languages", "Notes", "Mentees of this mentor", "Fixed by hand"],
+      "Mentee arrival", "Mentor available from", "Score", "Shared hobbies", "Shared languages", "Notes", "Mentees of this mentor", "Chosen by hand"],
     matchRows,
     [13, 9, 22, 14, 16, 28, 12, 26, 14, 16, 28, 12, 26, 14, 24, 12, 12, 7, 26, 18, 36, 10, 9],
     warn,

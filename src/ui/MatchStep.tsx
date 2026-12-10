@@ -5,6 +5,7 @@ import { blockerText, FIELD_NAME, fieldName, fmtDate, fullName, isWarning, reaso
 import { pairKey } from "../engine/match";
 import { roundLabel, type RoundContext } from "../io/rounds";
 import { menteeOpenReason, mentorOpenReason, type OpenReason } from "../io/openReasons";
+import { pairsNeedingLook } from "../io/attention";
 import { PairPanel, type Selection } from "./PairPanel";
 import { cls } from "./util";
 
@@ -49,8 +50,10 @@ export function MatchStep(p: Props) {
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<Selection | null>(null);
   const late = p.ctx.roundIndex > 0;
-  const [onlyNew, setOnlyNew] = useState(late);
+  // Which pairs to show: all, only the new ones of a late round, or only those that need a look.
+  const [view, setView] = useState<"all" | "new" | "look">(late ? "new" : "all");
   const newPairs = p.pairs.filter((x) => !p.fixed.has(pairKey(x.mentorId, x.menteeId))).length;
+  const look = useMemo(() => pairsNeedingLook(p.pairs, p.mentors, p.config), [p.pairs, p.mentors, p.config]);
   const withdrawnPeople = [...p.allMentors, ...p.allMentees].filter((x) => p.ctx.withdrawn.has(x.id));
   const mentorById = useMemo(() => new Map(p.mentors.map((m) => [m.id, m])), [p.mentors]);
   const menteeById = useMemo(() => new Map(p.mentees.map((m) => [m.id, m])), [p.mentees]);
@@ -70,6 +73,16 @@ export function MatchStep(p: Props) {
 
 
 
+  const shown = p.pairs.flatMap((pair) => {
+    const mr = mentorById.get(pair.mentorId);
+    const me = menteeById.get(pair.menteeId);
+    if (!mr || !me) return [];
+    if (!visible([mr.field, me.field], `${fullName(mr)} ${mr.email} ${fullName(me)} ${me.email}`)) return [];
+    if (view === "new" && p.fixed.has(pairKey(mr.id, me.id))) return [];
+    if (view === "look" && !look.has(me.id)) return [];
+    return [{ pair, mr, me }];
+  });
+
   const setW = (k: keyof Weights, v: number) => p.onConfig({ ...p.config, weights: { ...p.config.weights, [k]: v } });
   const locked = p.pairs.filter((x) => x.locked).length;
 
@@ -81,7 +94,7 @@ export function MatchStep(p: Props) {
         <Stat value={stats.crossField} label="other field (Math↔Informatics)" warn={stats.crossField > 0} />
         <Stat value={stats.mentorsWithSeveral} label="mentors with several mentees" />
         <Stat value={freeMentors.length} label="mentors without mentee" />
-        <Stat value={stats.averageScore} label="average score" />
+        <Stat value={look.size} label="pairs need a look" warn={look.size > 0} onClick={() => setView("look")} />
       </div>
 
       <details class="card rules">
@@ -159,18 +172,26 @@ export function MatchStep(p: Props) {
           ))}
         </div>
         <input class="search" placeholder="Search name or email …" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
-        {late && (
-          <label class="check small">
-            <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew((e.target as HTMLInputElement).checked)} />
-            only new pairs
-          </label>
-        )}
+        <div class="tabs">
+          <button class={cls(view === "all" && "active")} onClick={() => setView("all")}>All pairs ({p.pairs.length})</button>
+          {late && <button class={cls(view === "new" && "active")} onClick={() => setView("new")}>New in this round ({newPairs})</button>}
+          <button class={cls(view === "look" && "active", look.size > 0 && "attn")} onClick={() => setView("look")}>
+            Needs a look ({look.size})
+          </button>
+        </div>
         <button onClick={p.onReoptimize} title="Fixed pairs stay, the rest is matched again">
           ↻ Re-optimize the rest{locked > 0 && ` (${locked} fixed)`}
         </button>
         <button class="link" onClick={p.onReset} title="Undo all manual changes">Reset</button>
       </div>
 
+      {view === "look" && look.size > 0 && (
+        <p class="muted small view-hint">
+          These pairs break a wish or a soft rule (orange chips): another field, a same-gender or German wish not met, a mentor
+          who arrives 2+ weeks after the mentee, or a mentor over capacity. Often there is no better partner – then keep the
+          pair. To change it, click the row.
+        </p>
+      )}
       <table class="pairs">
         <thead>
           <tr>
@@ -182,17 +203,30 @@ export function MatchStep(p: Props) {
           </tr>
         </thead>
         <tbody>
-          {p.pairs.map((pair) => {
-            const mr = mentorById.get(pair.mentorId);
-            const me = menteeById.get(pair.menteeId);
-            if (!mr || !me) return null;
-            if (!visible([mr.field, me.field], `${fullName(mr)} ${mr.email} ${fullName(me)} ${me.email}`)) return null;
+          {shown.length === 0 && (
+            <tr>
+              <td colSpan={5} class="empty-row">
+                {view === "look"
+                  ? "Nothing needs a look: all pairs follow the rules and the wishes."
+                  : view === "new"
+                    ? "No new pairs in this round."
+                    : "No pairs."}
+                {(filter !== "all" || q) && " (Filter or search is active.)"}
+              </td>
+            </tr>
+          )}
+          {shown.map(({ pair, mr, me }, i) => {
             const isFixed = p.fixed.has(pairKey(mr.id, me.id));
-            if (onlyNew && isFixed) return null;
             const over = (load.get(mr.id) ?? 0) > capacityOf(mr, p.config);
+            const sameMentor = i > 0 && shown[i - 1].mr.id === mr.id;
+            const attn = look.get(me.id);
             return (
-              <tr class={cls("clickable", pair.locked && "locked", isFixed && "fixed")} key={pair.menteeId} onClick={() => setSelection({ kind: "pair", menteeId: me.id })}>
-                <td>
+              <tr
+                class={cls("clickable", pair.locked && "locked", isFixed && "fixed", attn && "attn")}
+                key={pair.menteeId}
+                onClick={() => setSelection({ kind: "pair", menteeId: me.id })}
+              >
+                <td class={cls(sameMentor && "repeat")}>
                   <PersonCell person={mr} round={p.ctx.firstRound[mr.id]} extra={`${load.get(mr.id)}/${mr.capacity} mentees`} warn={over ? "over capacity" : ""} />
                 </td>
                 <td>
@@ -342,9 +376,9 @@ export function MatchStep(p: Props) {
   );
 }
 
-function Stat({ value, label, good, warn }: { value: string | number; label: string; good?: boolean; warn?: boolean }) {
+function Stat({ value, label, good, warn, onClick }: { value: string | number; label: string; good?: boolean; warn?: boolean; onClick?: () => void }) {
   return (
-    <div class={cls("stat", good && "good", warn && "warn")}>
+    <div class={cls("stat", good && "good", warn && "warn", onClick && "clickable")} onClick={onClick} role={onClick ? "button" : undefined}>
       <div class="v">{value}</div>
       <div class="l">{label}</div>
     </div>
