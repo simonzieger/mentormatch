@@ -28,7 +28,7 @@ One static HTML file. No server, no network calls, no install. Vite + `vite-plug
 | Folder | Content | Depends on |
 |---|---|---|
 | `src/engine/` | matching library: data model, normalization, scoring, min-cost flow | nothing |
-| `src/io/` | reading exports, memory (result Excel), mails, Outlook package, broadcast, certificates (PDF), manual changes | engine, SheetJS (`xlsx-js-style`), `fflate`, `pdf-lib` |
+| `src/io/` | reading exports, memory (result Excel), mails, Outlook package, broadcast, certificates (PDF), manual changes | engine, SheetJS (`xlsx-js-style`), `fflate`, `pdf-lib`, `@pdfsmaller/pdf-encrypt` |
 | `src/ui/` | Preact interface, one component per step | engine, io |
 
 - All app state lives in `src/ui/App.tsx`. The step components get data and callbacks as props.

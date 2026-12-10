@@ -4,6 +4,7 @@
  * so characters outside Windows-1252 are written without their accent (e.g. "ı" -> "i").
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import { encryptPDF } from "@pdfsmaller/pdf-encrypt";
 import type { Field } from "../engine/types";
 import type { Recipient } from "./broadcast";
 import { render, type Draft, type MailSettings } from "./email";
@@ -24,6 +25,14 @@ export interface CertificateSettings {
   signerTitle: string;
   /** Small lines at the bottom of the page. {{programEmail}} is allowed. */
   footer: string;
+  /** Lock the PDF: it opens without a password, can be printed, but not changed. */
+  lock: boolean;
+}
+
+/** Images the user chose: the signature (PNG) and the logo (PNG or JPG). */
+export interface CertificateImages {
+  signature?: Uint8Array | null;
+  logo?: Uint8Array | null;
 }
 
 export const DEFAULT_CERTIFICATE_SETTINGS: CertificateSettings = {
@@ -49,6 +58,7 @@ We thank {{fullName}} for this valuable commitment and the personal support of o
   signerTitle: "Incoming Exchange Coordinator\nTUM School of Computation, Information and Technology",
   footer:
     "Technical University of Munich | School of Computation, Information and Technology | Academic and Student Affairs (ASA)\nBoltzmannstr. 3 | 85748 Garching b. München | Germany | {{programEmail}}",
+  lock: true,
 };
 
 export interface CertificateInput {
@@ -170,11 +180,41 @@ function paragraph(page: PDFPage, text: string, font: PDFFont, size: number, x: 
   return y;
 }
 
+const isPng = (b: Uint8Array) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47;
+
+/**
+ * Locks the PDF with the standard PDF permissions: no password to open, printing allowed,
+ * changing, commenting and copying not allowed. The owner password is random and not kept:
+ * to change a certificate, make a new one in the app.
+ */
+async function lockPdf(bytes: Uint8Array): Promise<Uint8Array> {
+  const random = new Uint8Array(24);
+  crypto.getRandomValues(random);
+  const ownerPassword = Array.from(random, (b) => b.toString(16).padStart(2, "0")).join("");
+  const options = {
+    ownerPassword,
+    allowPrinting: true,
+    allowHighQualityPrint: true,
+    allowModifying: false,
+    allowCopying: false,
+    allowAnnotating: false,
+    allowFillingForms: false,
+    allowExtraction: true, // screen readers may read the text
+    allowAssembly: false,
+  };
+  try {
+    return await encryptPDF(bytes, "", { ...options, algorithm: "AES-256" });
+  } catch {
+    // AES-256 needs Web Crypto; without it (rare), RC4 gives the same permissions.
+    return encryptPDF(bytes, "", { ...options, algorithm: "RC4" });
+  }
+}
+
 /**
  * One certificate as PDF bytes.
- * `signaturePng`: the signature as PNG (transparent background looks best), or null.
+ * Images: the signature as PNG (transparent background looks best) and the logo (PNG or JPG), both optional.
  */
-export async function certificatePdf(c: CertificateInput, s: CertificateSettings, signaturePng: Uint8Array | null): Promise<Uint8Array> {
+export async function certificatePdf(c: CertificateInput, s: CertificateSettings, images: CertificateImages = {}): Promise<Uint8Array> {
   const t = certificateTexts(c, s);
   const doc = await PDFDocument.create();
   doc.setTitle(toWinAnsi(t.title));
@@ -183,6 +223,13 @@ export async function certificatePdf(c: CertificateInput, s: CertificateSettings
   const regular = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const top = A4[1];
+
+  // Logo, top right
+  if (images.logo) {
+    const img = isPng(images.logo) ? await doc.embedPng(images.logo) : await doc.embedJpg(images.logo);
+    const scale = Math.min(45 * MM / img.width, 16 * MM / img.height);
+    page.drawImage(img, { x: A4[0] - RIGHT - img.width * scale, y: top - 14 * MM - img.height * scale, width: img.width * scale, height: img.height * scale });
+  }
 
   // Letterhead
   let y = top - 22 * MM;
@@ -212,8 +259,8 @@ export async function certificatePdf(c: CertificateInput, s: CertificateSettings
 
   // Signature
   y -= 12 * MM;
-  if (signaturePng) {
-    const img = await doc.embedPng(signaturePng);
+  if (images.signature) {
+    const img = isPng(images.signature) ? await doc.embedPng(images.signature) : await doc.embedJpg(images.signature);
     const scale = Math.min(60 * MM / img.width, 20 * MM / img.height);
     const w = img.width * scale;
     const h = img.height * scale;
@@ -238,7 +285,8 @@ export async function certificatePdf(c: CertificateInput, s: CertificateSettings
     page.drawText(toWinAnsi(line), { x: LEFT, y: fy, size: 7.5, font: regular, color: GREY });
     fy -= 10;
   }
-  return doc.save();
+  const bytes = await doc.save();
+  return s.lock ? lockPdf(bytes) : bytes;
 }
 
 /** File name of a certificate: "Mentor certificate - Anna Meyer.pdf". */

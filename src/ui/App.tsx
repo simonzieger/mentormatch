@@ -22,7 +22,7 @@ import {
   type MatchState,
 } from "../io/rounds";
 import { BroadcastStep } from "./BroadcastStep";
-import { CertificateStep } from "./CertificateStep";
+import { CertificateStep, type StoredImage } from "./CertificateStep";
 import { DEFAULT_CERTIFICATE_SETTINGS, type CertificateSettings } from "../io/certificate";
 import { recipientsFromState } from "../io/broadcast";
 import { fmtDateTime } from "../io/format";
@@ -51,6 +51,16 @@ function applySavedMapping(sheet: Sheet, role: Role): Sheet {
     }
   }
   return { ...sheet, role, mapping };
+}
+
+/** An image the user chose (signature, logo). Kept in the browser only if `remember` is ticked. */
+function useStoredImage(key: string): [StoredImage | null, (v: StoredImage | null) => void] {
+  const [img, setImg] = useState<StoredImage | null>(() => {
+    const url = loadJson<string>(key, "");
+    return url ? { dataUrl: url, remember: true } : null;
+  });
+  useEffect(() => saveJson(key, img?.remember ? img.dataUrl : ""), [key, img]);
+  return [img, setImg];
 }
 
 export function App() {
@@ -97,14 +107,8 @@ export function App() {
   const [saved, setSaved] = useState<{ file: string; sig: string } | null>(null);
   // Certificates: texts and signer are settings; the signature image is stored only if the user wants it.
   const [certSettings, setCertSettings] = usePersistent<CertificateSettings>("certificate", DEFAULT_CERTIFICATE_SETTINGS);
-  const [signature, setSignature] = useState<{ dataUrl: string; remember: boolean } | null>(() => {
-    const url = loadJson<string>("signature", "");
-    return url ? { dataUrl: url, remember: true } : null;
-  });
-  useEffect(() => {
-    if (signature?.remember) saveJson("signature", signature.dataUrl);
-    else saveJson("signature", "");
-  }, [signature]);
+  const [signature, setSignature] = useStoredImage("signature");
+  const [logo, setLogo] = useStoredImage("logo");
   // Test mode: all mails to one address. Not stored – a reload turns it off.
   const [testTo, setTestTo] = useState("");
 
@@ -596,6 +600,8 @@ export function App() {
             onSettings={setCertSettings}
             signature={signature}
             onSignature={setSignature}
+            logo={logo}
+            onLogo={setLogo}
             semesterHint={semesterHint}
             testTo={testTo}
             onTestTo={setTestTo}

@@ -40,9 +40,9 @@ describe("certificate", () => {
     expect(toWinAnsi("王")).toBe("?");
   });
 
-  it("builds a one-page A4 PDF, with and without a signature", async () => {
-    for (const sig of [null, PNG]) {
-      const bytes = await certificatePdf(input, { ...S, signerName: "A. Coordinator" }, sig);
+  it("builds a one-page A4 PDF, with and without signature and logo", async () => {
+    for (const images of [{}, { signature: PNG, logo: PNG }]) {
+      const bytes = await certificatePdf(input, { ...S, signerName: "A. Coordinator", lock: false }, images);
       const doc = await PDFDocument.load(bytes);
       expect(doc.getPageCount()).toBe(1);
       expect(Math.round(doc.getPage(0).getWidth())).toBe(595);
@@ -50,9 +50,17 @@ describe("certificate", () => {
     }
   });
 
+  it("locks the PDF by default: no password to open, but encrypted with permissions", async () => {
+    const bytes = await certificatePdf(input, S, { signature: PNG });
+    const text = new TextDecoder("latin1").decode(bytes);
+    expect(text).toContain("/Encrypt");
+    const doc = await PDFDocument.load(bytes, { ignoreEncryption: true });
+    expect(doc.isEncrypted).toBe(true);
+  });
+
   it("attaches the PDF to the mail, in .eml and in the Outlook package", async () => {
     const r: Recipient = { email: "z@example.org", role: "mentor", firstName: "Zeynep", lastName: "Yılmaz", field: "mathematics", status: "matched", partnerNames: "A, B", partnerCount: 2, firstRound: 0 };
-    const pdf = await certificatePdf(input, S, null);
+    const pdf = await certificatePdf(input, S);
     const d = certificateDraft(r, DEFAULT_MAIL_SETTINGS, pdf);
     expect(d.attachments?.[0].name).toBe("Mentor certificate - Zeynep Yılmaz.pdf");
     expect(d.subject).toContain("mentor certificate");
