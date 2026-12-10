@@ -318,6 +318,8 @@ Storage is per browser and per computer. A colleague on another PC starts with t
 
 ## 12. Development
 
+For maintaining and extending the code, see the [development guide](DEVELOPMENT.md).
+
 ```
 src/
   engine/      matching library (no dependencies)
