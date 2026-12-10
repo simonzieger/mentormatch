@@ -24,6 +24,7 @@ import {
 import { BroadcastStep } from "./BroadcastStep";
 import { CertificateStep, type StoredImage } from "./CertificateStep";
 import { DEFAULT_CERTIFICATE_SETTINGS, type CertificateSettings } from "../io/certificate";
+import type { SignKey, SignKeyInfo } from "../io/sign";
 import { recipientsFromState } from "../io/broadcast";
 import { fmtDateTime } from "../io/format";
 import { ExportStep } from "./ExportStep";
@@ -111,8 +112,50 @@ export function App() {
   const [certSettings, setCertSettings] = usePersistent<CertificateSettings>("certificate", DEFAULT_CERTIFICATE_SETTINGS);
   const [signature, setSignature] = useStoredImage("signature");
   const [logo, setLogo] = useStoredImage("logo");
+  // Certificate file for digital signatures: only in memory, gone after a reload.
+  const [signKey, setSignKey] = useState<{ key: SignKey; info: SignKeyInfo } | null>(null);
   // Test mode: all mails to one address. Not stored – a reload turns it off.
   const [testTo, setTestTo] = useState("");
+
+  const [notice, setNotice] = useState("");
+  // ---------------------------------------------------------------- settings file
+  /** All settings in one file: to move them to another computer or give them to a colleague. */
+  function exportSettings() {
+    const data = {
+      app: "MentorMatch settings",
+      version: 1,
+      savedAt: new Date().toISOString(),
+      config: rawConfig,
+      mail: savedMail,
+      certificate: certSettings,
+      signature: signature?.dataUrl ?? null,
+      logo: logo?.dataUrl ?? null,
+      mappingMentor: loadJson("mapping:mentor", {}),
+      mappingMentee: loadJson("mapping:mentee", {}),
+      fieldValues,
+    };
+    download(`MentorMatch-settings_${today()}.json`, JSON.stringify(data, null, 1), "application/json");
+  }
+  async function importSettings(f: File | undefined) {
+    if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (d?.app !== "MentorMatch settings") throw new Error("This is not a MentorMatch settings file.");
+      if (d.config) setRawConfig({ ...DEFAULT_CONFIG, ...d.config });
+      if (d.mail) saveMail({ ...DEFAULT_MAIL_SETTINGS, ...d.mail });
+      if (d.certificate) setCertSettings({ ...DEFAULT_CERTIFICATE_SETTINGS, ...d.certificate });
+      if (typeof d.signature === "string") setSignature({ dataUrl: d.signature, remember: true });
+      if (typeof d.logo === "string") setLogo({ dataUrl: d.logo, remember: true });
+      if (d.mappingMentor) saveJson("mapping:mentor", d.mappingMentor);
+      if (d.mappingMentee) saveJson("mapping:mentee", d.mappingMentee);
+      if (d.fieldValues) setFieldValues(d.fieldValues);
+      setError("");
+      setNotice(`Settings loaded from “${f.name}”.`);
+    } catch (e) {
+      setError(`Settings could not be loaded: ${(e as Error).message}`);
+      setStep(1);
+    }
+  }
 
   // ---------------------------------------------------------------- import
   const autoSince = useMemo(() => {
@@ -500,6 +543,11 @@ export function App() {
         </nav>
       </header>
       <main>
+        {notice && (
+          <div class="alert soft notice">
+            {notice} <button class="link small" onClick={() => setNotice("")}>OK</button>
+          </div>
+        )}
         {step === 1 && welcome && !roundMode && (
           <div class="card welcome">
             <div>
@@ -620,6 +668,8 @@ export function App() {
             onSignature={setSignature}
             logo={logo}
             onLogo={setLogo}
+            signKey={signKey}
+            onSignKey={setSignKey}
             semesterHint={semesterHint}
             testTo={testTo}
             onTestTo={setTestTo}
@@ -635,7 +685,16 @@ export function App() {
         </div>
       )}
       <footer class="muted small">
-        All data stays in this browser. · MentorMatch · min-cost-flow matching
+        All data stays in this browser. · Settings:{" "}
+        <button class="link small" onClick={exportSettings} title="Templates, rules, certificate texts, signature and logo – e.g. for another computer or a colleague">
+          save to a file
+        </button>{" "}
+        ·{" "}
+        <label class="link small file-link">
+          load from a file
+          <input type="file" accept=".json,application/json" onChange={(e) => importSettings((e.target as HTMLInputElement).files?.[0])} />
+        </label>{" "}
+        · MentorMatch
       </footer>
     </div>
   );

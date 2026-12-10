@@ -271,6 +271,12 @@ All templates also have program, programEmail, semester, signature. The program 
 
 **Lock:** by default each PDF is encrypted with the standard PDF permissions (`@pdfsmaller/pdf-encrypt`, AES-256): it opens without a password and can be printed, but cannot be changed, commented or copied. The owner password is random and not kept; to change a certificate, make a new one. PDF permissions stop normal editing in PDF readers, but they are not a digital signature: special tools can remove them.
 
+**Digital signature (optional):** with a personal certificate file (.p12 / .pfx) and its password, each PDF is signed instead of locked (`src/io/sign.ts`: `@signpdf` for the signature field and the PKCS#7 signature, `node-forge` to read the certificate). PDF readers show who signed; any change to the file makes the signature invalid. Whether a reader shows the signer as *trusted* depends on the certification authority of the certificate and on the reader's trust list. The certificate file and its password stay in the open browser tab and are never stored. No time-stamp server is used (that would need the network), so the signing time is the computer's time.
+
+### 8.3a Settings file
+
+*Settings: save to a file* (page footer) writes rules, mail templates, certificate texts, signer, signature image, logo and column choices into one JSON file; *load from a file* applies it in another browser – e.g. on a new computer or for a colleague. The settings file contains the signature image: keep it like the result Excels. Certificate files and passwords are never part of it.
+
 Delivery: the Outlook package and the `.eml` drafts carry the PDF as an attachment (`attachments/…` in the ZIP, `Attachments.Add` in the script; `multipart/mixed` in the .eml). A ZIP with only the PDFs is also offered.
 
 ### 8.4 Outlook package – how it works
