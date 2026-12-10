@@ -80,6 +80,18 @@ A person who is simply missing in the export is **not** treated as withdrawn. No
 
 ---
 
+## Certificates for mentors (end of the semester)
+
+1. Choose **Certificates** and drop the **newest result Excel**.
+2. All mentors who have a mentee are ticked. Tick or untick single mentors (e.g. somebody whose mentee left).
+3. Type the signer's name, check the function and place, and choose the **signature as a PNG** (transparent or white background).
+4. Click **Preview the first certificate**. If the semester line asks *Right semester?*, fix it.
+5. **Outlook package** – each draft has the mentor's PDF attached. Check, then type SEND.
+
+The texts of the certificate and of the mail can be changed under *Edit the certificate and the mail*. *Other ways* gives the same mails as .eml drafts, or only the PDFs (e.g. to print them). The signature is stored in the browser only if you tick *Remember*.
+
+---
+
 ## Sending many mails (Outlook package)
 
 Works with **classic Outlook on Windows**.

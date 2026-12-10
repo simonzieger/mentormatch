@@ -49,6 +49,7 @@ const KIND_NAME: Record<TemplateKind, string> = {
   mentorUnmatched: "Mentor without match",
   partnerWithdrew: "Partner withdrew",
   broadcast: "Broadcast",
+  certificate: "Certificate",
 };
 /** Short names for the summary of this round's mails. */
 const KIND_COUNT: Record<TemplateKind, (n: number) => string> = {
@@ -57,6 +58,7 @@ const KIND_COUNT: Record<TemplateKind, (n: number) => string> = {
   mentorUnmatched: (n) => `${n} to mentors without match`,
   partnerWithdrew: (n) => `${n} “partner withdrew”`,
   broadcast: (n) => `${n} broadcast`,
+  certificate: (n) => `${n} certificate${n > 1 ? "s" : ""}`,
 };
 /** The round's kinds (the broadcast template is edited in the broadcast step). */
 const ROUND_KINDS: TemplateKind[] = ["match", "menteeUnmatched", "mentorUnmatched", "partnerWithdrew"];
@@ -66,7 +68,7 @@ export function ExportStep(p: Props) {
   const [done, setDone] = useState<Set<string>>(new Set());
   const [sep, setSep] = useState(defaultSeparator());
   const [include, setInclude] = useState<Record<TemplateKind, boolean>>({
-    match: true, menteeUnmatched: true, mentorUnmatched: true, partnerWithdrew: true, broadcast: false,
+    match: true, menteeUnmatched: true, mentorUnmatched: true, partnerWithdrew: true, broadcast: false, certificate: false,
   });
   const [preview, setPreview] = useState<string | null>(null);
   const [copied, setCopied] = useState("");

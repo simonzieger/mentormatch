@@ -12,7 +12,7 @@ import { FIELD_PROGRAM } from "../engine/normalize";
 import type { Field, Mentee, Mentor, Pair } from "../engine/types";
 import { shared } from "./format";
 
-export type TemplateKind = "match" | "menteeUnmatched" | "mentorUnmatched" | "partnerWithdrew" | "broadcast";
+export type TemplateKind = "match" | "menteeUnmatched" | "mentorUnmatched" | "partnerWithdrew" | "broadcast" | "certificate";
 
 export interface Template {
   subject: string;
@@ -141,6 +141,17 @@ Please answer this email by [DATE] if you will come.
 Best regards,
 {{signature}}`,
     },
+    certificate: {
+      subject: "{{program}}: your mentor certificate",
+      body: `Dear {{firstName}},
+
+thank you very much for your commitment as a mentor in the {{program}} in the {{semester}}.
+
+Please find attached your certificate of participation.
+
+Best regards,
+{{signature}}`,
+    },
     partnerWithdrew: {
       subject: "{{program}}: news about your match",
       body: `Dear {{firstName}},
@@ -212,6 +223,8 @@ export interface Draft {
   body: string;
   /** Text for the list in the UI. */
   title: string;
+  /** Files to attach (only the Outlook package and .eml can carry them). */
+  attachments?: { name: string; data: Uint8Array }[];
 }
 
 /**
@@ -234,6 +247,7 @@ export const PLACEHOLDERS: Record<TemplateKind, string[]> = {
   mentorUnmatched: ["firstName", "lastName", "program", "programEmail", "semester", "signature"],
   broadcast: ["firstName", "lastName", "role", "matched", "partnerRole", "partnerNames", "program", "programEmail", "semester", "signature"],
   partnerWithdrew: ["firstName", "lastName", "newMatch", "partnerRole", "partnerFirstName", "partnerLastName", "program", "programEmail", "semester", "signature"],
+  certificate: ["firstName", "lastName", "program", "programEmail", "semester", "signature"],
 };
 
 export function buildDrafts(
@@ -344,21 +358,38 @@ const b64 = (s: string) => {
 };
 const encodeHeader = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`);
 
+const bytesB64 = (bytes: Uint8Array) => {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+const lines76 = (s: string) => (s.match(/.{1,76}/g) ?? []).join("\r\n");
+
 export function toEml(d: Draft): string {
-  const lines = [
+  const head = [
     ...(d.from ? [`From: ${d.from}`] : []),
     `To: ${d.to.join(", ")}`,
     ...(d.cc.length ? [`Cc: ${d.cc.join(", ")}`] : []),
     `Subject: ${encodeHeader(d.subject)}`,
     "X-Unsent: 1",
     "MIME-Version: 1.0",
-    "Content-Type: text/plain; charset=UTF-8",
-    "Content-Transfer-Encoding: base64",
-    "",
-    (b64(d.body.replace(/\r?\n/g, "\r\n")).match(/.{1,76}/g) ?? []).join("\r\n"),
-    "",
   ];
-  return lines.join("\r\n");
+  const text = ["Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: base64", "", lines76(b64(d.body.replace(/\r?\n/g, "\r\n")))];
+  if (!d.attachments?.length) return [...head, ...text, ""].join("\r\n");
+  // With attachments: multipart/mixed – the text, then each file.
+  const boundary = `----MentorMatch${Math.random().toString(36).slice(2)}`;
+  const parts = [
+    [`--${boundary}`, ...text],
+    ...d.attachments.map((a) => [
+      `--${boundary}`,
+      `Content-Type: ${a.name.endsWith(".pdf") ? "application/pdf" : "application/octet-stream"}; name="${encodeHeader(a.name)}"`,
+      `Content-Disposition: attachment; filename="${encodeHeader(a.name)}"`,
+      "Content-Transfer-Encoding: base64",
+      "",
+      lines76(bytesB64(a.data)),
+    ]),
+  ];
+  return [...head, `Content-Type: multipart/mixed; boundary="${boundary}"`, "", ...parts.flat(), `--${boundary}--`, ""].join("\r\n");
 }
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim().slice(0, 80);
@@ -371,6 +402,7 @@ export function emlZip(drafts: Draft[]): Uint8Array {
     mentorUnmatched: "3 Mentors without match",
     partnerWithdrew: "4 Partner withdrew",
     broadcast: "Broadcast",
+    certificate: "Certificates",
   };
   drafts.forEach((d, i) => {
     const name = `${folder[d.kind]}/${String(i + 1).padStart(3, "0")} ${safeName(d.title.replace("↔", "-"))}.eml`;

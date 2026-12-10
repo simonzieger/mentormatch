@@ -56,6 +56,7 @@ foreach ($m in @($data.mails)) {
   if ($m.from) { $item.SentOnBehalfOfName = $m.from }
   $item.Subject = $m.subject
   $item.Body = $m.body
+  foreach ($a in @($m.attachments)) { if ($a) { [void]$item.Attachments.Add((Join-Path $here $a)) } }
   $item.Save()
   $n++
   Write-Progress -Activity 'Creating drafts' -Status ("" + $n + " of " + $total) -PercentComplete (100 * $n / [Math]::Max(1, $total))
@@ -116,15 +117,25 @@ const README = (count: number, folder: string) =>
   ].join("\r\n");
 
 export function outlookPackage(drafts: Draft[], folder: string): Uint8Array {
+  // Attachments (e.g. certificates) go into the ZIP; mails.json names them by their path.
+  const files: Record<string, Uint8Array> = {};
   const data = {
     folder,
-    mails: drafts.map((d) => ({
-      to: d.to,
-      cc: d.cc,
-      from: d.from,
-      subject: d.subject,
-      body: d.body.replace(/\r?\n/g, "\r\n"),
-    })),
+    mails: drafts.map((d, i) => {
+      const attachments = (d.attachments ?? []).map((a) => {
+        const path = `attachments/${String(i + 1).padStart(3, "0")}/${a.name}`;
+        files[path] = a.data;
+        return path;
+      });
+      return {
+        to: d.to,
+        cc: d.cc,
+        from: d.from,
+        subject: d.subject,
+        body: d.body.replace(/\r?\n/g, "\r\n"),
+        ...(attachments.length ? { attachments } : {}),
+      };
+    }),
   };
   const bom = "﻿";
   return zipSync(
@@ -133,6 +144,7 @@ export function outlookPackage(drafts: Draft[], folder: string): Uint8Array {
       "outlook-import.ps1": strToU8(bom + PS1.replace(/\r?\n/g, "\r\n")),
       "mails.json": strToU8(JSON.stringify(data, null, 1)),
       "README.txt": strToU8(README(drafts.length, folder)),
+      ...files,
     },
     { level: 6 },
   );
