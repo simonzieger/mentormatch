@@ -1,6 +1,6 @@
 /** Display texts shared by the UI and the Excel export. */
 import { isOpaqueId } from "../engine/normalize";
-import type { Field, Mentee, Mentor, Pair, Reason, UnmatchedMentee } from "../engine/types";
+import type { Field, Mentee, Mentor, Pair, Reason, UnmatchedMentee, UnmatchedMentor } from "../engine/types";
 
 export const FIELD_NAME: Record<Field, string> = {
   informatics: "Informatics",
@@ -43,6 +43,8 @@ export const isWarning = (r: Reason) => r.points < 0 || r.code === "crossField";
 
 export const unmatchedText = (u: UnmatchedMentee["reason"]) =>
   u === "noCompatibleMentor" ? "No mentor in a fitting field" : "All fitting mentors are full";
+export const unmatchedMentorText = (u: UnmatchedMentor["reason"]) =>
+  u === "noCompatibleMentee" ? "No mentee in a fitting field" : "All fitting mentees already have a mentor";
 
 export function blockerText(p: Pair): string {
   if (!p.blocker) return "";

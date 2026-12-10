@@ -187,8 +187,9 @@ The engine (`src/engine/`) is a dependency-free TypeScript library and can be us
 | Sheet | Content |
 |---|---|
 | Matches | one row per active pair: pair since, new in this round, program, both people, score, shared hobbies/languages, notes, load of the mentor, chosen by hand (in this round) |
-| Mentees without match | with the reason |
-| Mentors | capacity, assigned mentees |
+| Mentees without match | with the reason and the last mail they got |
+| Mentors without match | the same for mentors (either side can be the larger one) |
+| Mentor places | every mentor: places, used, free, mentees – free places first (useful for late rounds) |
 | **Status** | **memory:** one row per person |
 | **Rounds** | **memory:** one row per round |
 | Settings | rules and weights used |
@@ -213,7 +214,7 @@ The app reads these sheets by column name, so sorting rows or adding columns in 
 |---|---|
 | New pair | match mail to mentor and mentee |
 | Partner withdrew | info mail to the remaining person (says “a new match follows” if there is one) |
-| No partner, not told yet | rejection (“no match for now – we will contact you if this changes”) |
+| No partner, not told yet | rejection (“no fitting partner for now – we will contact you if this changes”); the same for mentees and mentors, without saying which side was larger |
 | No partner, already told | nothing |
 | Pair unchanged | nothing |
 

@@ -59,7 +59,8 @@ These are decisions the whole process depends on. Changing one needs a very good
 5. **Rule order is strict.** The matching rules are lexicographic tiers built into integer costs (`match.ts`). A lower rule must never outweigh a higher one. On-time registrations come before late ones.
 6. **Pairs from earlier rounds are fixed.** They change only through a withdrawal.
 7. **Privacy.** No network requests, no personal data in `localStorage`, no real data in the repository (see §6).
-8. **Test mode is never stored.** It must be off after a reload, so it cannot be left on by mistake.
+8. **No side is assumed to be larger.** Some semesters have more mentees, some more mentors, and it differs by field. Everything that exists for mentees without a partner exists for mentors too (reasons, mails, Excel sheet, review list), and texts do not say which side was larger.
+9. **Test mode is never stored.** It must be off after a reload, so it cannot be left on by mistake.
 
 ---
 
@@ -70,7 +71,7 @@ These are decisions the whole process depends on. Changing one needs a very good
 | A form column is renamed or added | `io/columns.ts` (aliases) | add the new header to a fixture, test in `io.test.ts` |
 | New value for subject area / study program | `engine/normalize.ts` | test in `engine.test.ts` |
 | New program or field | `Field` in `engine/types.ts`, `FIELD_NAME` (`io/format.ts`), `FIELD_PROGRAM` (`engine/normalize.ts`), `programs` in `DEFAULT_MAIL_SETTINGS` (`io/email.ts`), field filters in the UI | decide the cross-field rule (`crossFieldPairs`) |
-| Default mail text | `DEFAULT_MAIL_SETTINGS` in `io/email.ts` | users who edited a template keep their version until *Reset template* |
+| Default mail text | `DEFAULT_MAIL_SETTINGS` in `io/email.ts` | only templates a user changed are stored, so the new default reaches everybody else; add the old text to `EARLIER_DEFAULT_BODIES`, so browsers that stored it before get the new one too |
 | Default weights | `DEFAULT_WEIGHTS` in `engine/types.ts` | same: saved settings in a browser win |
 | A new matching rule | hard rule: `engine/scoring.ts`; priority tier: `engine/match.ts` | tests for the order of rules in `engine.test.ts` |
 | A new column in the result Excel | `io/exporter.ts` (display) or `rounds.ts` (memory) | rule 1 above |

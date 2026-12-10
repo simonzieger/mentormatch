@@ -27,7 +27,7 @@ function round(state: MatchState | null, mentors: Mentor[], mentees: Mentee[], w
   const mails = planMails(state, rm.ctx, rm.pairs, rm.activeMentors, rm.activeMentees);
   const next = nextState(state, rm.ctx, mentors, mentees, rm.pairs, mails, null);
   const wb = buildWorkbook({
-    mentors: rm.activeMentors, mentees: rm.activeMentees, pairs: rm.pairs, unmatchedMentees: [],
+    mentors: rm.activeMentors, mentees: rm.activeMentees, pairs: rm.pairs, unmatchedMentees: [], unmatchedMentors: [],
     config, since: null, state: next, firstRound: rm.ctx.firstRound,
   });
   const reread = readState(workbookBytes(wb).buffer as ArrayBuffer);

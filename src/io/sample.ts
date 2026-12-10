@@ -129,8 +129,10 @@ export function makeSample(opts: { late?: boolean } = {}): { mentors: unknown[][
     i % 10 < split[0] ? "informatics" : i % 10 < split[1] ? "mathematics" : "ece";
 
   const mentors: unknown[][] = [MENTOR_HEADERS];
+  // Mentors: fewer in Informatics/Mathematics, more in ECE than mentees there – so the demo has both
+  // mentees and mentors without a partner. The app must not assume which side is larger.
   const addMentor = (i: number, created: Date) => {
-    const f = fieldOf(i, [6, 8]);
+    const f = fieldOf(i, [4, 6]);
     const intl = r() < 0.25 ? pick(COUNTRIES) : null;
     const [first, last] = intl ? uniqueName(intl[2], intl[3]) : uniqueName(GERMAN_FIRST, GERMAN_LAST);
     const langs = intl ? [...intl[1]] : r() < 0.6 ? pickN(["Spanish", "Französisch", "italiano", "English", "Chinese", "Portuguese"], 1 + Math.floor(r() * 2)) : [];

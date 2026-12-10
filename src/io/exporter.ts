@@ -1,9 +1,9 @@
 /** Builds the result workbook (styled .xlsx). */
 import * as XLSX from "xlsx-js-style";
 import { FIELD_PROGRAM } from "../engine/normalize";
-import type { MatchConfig, Mentee, Mentor, Pair, UnmatchedMentee } from "../engine/types";
-import { blockerText, fieldName, fullName, isWarning, reasonText, shared, unmatchedText } from "./format";
-import { ROUNDS_SHEET, STATUS_SHEET, roundLabel, stateRows, type MatchState } from "./rounds";
+import type { MatchConfig, Mentee, Mentor, Pair, UnmatchedMentee, UnmatchedMentor } from "../engine/types";
+import { blockerText, fieldName, fullName, isWarning, reasonText, shared, unmatchedMentorText, unmatchedText } from "./format";
+import { ROUNDS_SHEET, STATUS_SHEET, lastMailText, roundLabel, stateKey, stateRows, type MatchState } from "./rounds";
 import { pairKey } from "../engine/match";
 
 export interface ExportInput {
@@ -11,6 +11,7 @@ export interface ExportInput {
   mentees: Mentee[];
   pairs: Pair[];
   unmatchedMentees: UnmatchedMentee[];
+  unmatchedMentors: UnmatchedMentor[];
   config: MatchConfig;
   since: Date | null;
   /** The memory after this round (Status + Runden sheets). */
@@ -89,25 +90,38 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
     warn,
   );
 
-  // ---- Mentees without a mentor
+  const lastMail = (role: "mentor" | "mentee", email: string) => lastMailText(input.state.people.get(stateKey(role, email)));
+
+  // ---- People without a partner: both sides the same way (either side can be the larger one)
   const menteesOpen = sheet(
-    ["First name", "Last name", "Email", "Registered in", "Field", "Study program", "Nationality", "Arrival", "Reason"],
+    ["First name", "Last name", "Email", "Registered in", "Field", "Study program", "Nationality", "Arrival", "Reason", "Last mail"],
     input.unmatchedMentees.map((u) => {
       const m = menteeById.get(u.id)!;
-      return [m.firstName, m.lastName, m.email, registered(m.id), fieldName(m.field), m.studyProgram, m.nationality, m.arrivalDate, unmatchedText(u.reason)];
+      return [m.firstName, m.lastName, m.email, registered(m.id), fieldName(m.field), m.studyProgram, m.nationality, m.arrivalDate, unmatchedText(u.reason), lastMail("mentee", m.email)];
     }),
-    [14, 16, 30, 14, 12, 28, 16, 12, 36],
+    [14, 16, 30, 14, 12, 28, 16, 12, 36, 22],
+  );
+  const mentorsOpen = sheet(
+    ["First name", "Last name", "Email", "Registered in", "Field", "Study program", "Places", "Available from", "Reason", "Last mail"],
+    input.unmatchedMentors.map((u) => {
+      const m = mentorById.get(u.id)!;
+      return [m.firstName, m.lastName, m.email, registered(m.id), fieldName(m.field), m.studyProgram, m.capacity, m.availableFrom, unmatchedMentorText(u.reason), lastMail("mentor", m.email)];
+    }),
+    [14, 16, 30, 14, 12, 28, 8, 12, 36, 22],
   );
 
-  // ---- Mentor overview
-  const mentorRows: Row[] = input.mentors.map((m) => {
-    const names = input.pairs.filter((p) => p.mentorId === m.id).map((p) => fullName(menteeById.get(p.menteeId)));
-    return [m.firstName, m.lastName, m.email, registered(m.id), fieldName(m.field), m.studyProgram, m.capacity, names.length, names.join(", ")];
-  });
+  // ---- Mentor places: who has room for late registrations (free places first)
+  const mentorRows: Row[] = input.mentors
+    .map((m) => {
+      const names = input.pairs.filter((p) => p.mentorId === m.id).map((p) => fullName(menteeById.get(p.menteeId)));
+      return { m, names, free: Math.max(0, m.capacity - names.length) };
+    })
+    .sort((a, b) => b.free - a.free)
+    .map(({ m, names, free }) => [m.firstName, m.lastName, m.email, registered(m.id), fieldName(m.field), m.studyProgram, m.capacity, names.length, free, names.join(", ")]);
   const mentorSheet = sheet(
-    ["First name", "Last name", "Email", "Registered in", "Field", "Study program", "Capacity", "Assigned", "Mentees"],
+    ["First name", "Last name", "Email", "Registered in", "Field", "Study program", "Places", "Used", "Free", "Mentees"],
     mentorRows,
-    [14, 16, 30, 14, 12, 28, 10, 10, 50],
+    [14, 16, 30, 14, 12, 28, 8, 8, 8, 50],
   );
 
   // ---- Settings (documents how this result was made)
@@ -126,6 +140,8 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
       ["Mentees (total)", input.mentees.length],
       ["Mentors (total)", input.mentors.length],
       ["Matches", input.pairs.length],
+      ["Mentees without match", input.unmatchedMentees.length],
+      ["Mentors without match", input.unmatchedMentors.length],
     ],
     [36, 24],
   );
@@ -133,7 +149,8 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, matches, "Matches");
   XLSX.utils.book_append_sheet(wb, menteesOpen, "Mentees without match");
-  XLSX.utils.book_append_sheet(wb, mentorSheet, "Mentors");
+  XLSX.utils.book_append_sheet(wb, mentorsOpen, "Mentors without match");
+  XLSX.utils.book_append_sheet(wb, mentorSheet, "Mentor places");
   const st = stateRows(input.state);
   XLSX.utils.book_append_sheet(wb, sheet(st.statusHeaders, st.status as Row[], [30, 9, 14, 16, 12, 14, 13, 40, 13, 18, 14, 14]), STATUS_SHEET);
   XLSX.utils.book_append_sheet(wb, sheet(st.roundHeaders, st.rounds as Row[], [14, 12, 15, 13, 14, 12, 11]), ROUNDS_SHEET);

@@ -158,6 +158,10 @@ export function readState(data: ArrayBuffer): MatchState | null {
 
 export const stateKey = (role: Role, email: string) => `${role}:${email.toLowerCase()}`;
 
+/** "No match (Main round)" – what the person was told last, for the result Excel. */
+export const lastMailText = (p: StatePerson | undefined) =>
+  p?.informed ? `${INFORMED_NAME[p.informed]}${p.informedRound == null ? "" : ` (${roundLabel(p.informedRound)})`}` : "";
+
 // ---------------------------------------------------------------- prepare a round
 
 export interface RoundContext {

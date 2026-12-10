@@ -158,10 +158,18 @@ export interface UnmatchedMentee {
   reason: "noCompatibleMentor" | "allMentorsFull";
 }
 
+/** A mentor without any mentee, and why. */
+export interface UnmatchedMentor {
+  id: string;
+  reason: "noCompatibleMentee" | "allMenteesMatched";
+}
+
 export interface MatchResult {
   pairs: Pair[];
   unmatchedMentees: UnmatchedMentee[];
-  /** Mentors without any mentee. */
+  /** Mentors without any mentee, with the reason. */
+  unmatchedMentors: UnmatchedMentor[];
+  /** The same mentors, ids only. */
   unmatchedMentorIds: string[];
   stats: {
     mentees: number;

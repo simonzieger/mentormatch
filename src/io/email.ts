@@ -103,8 +103,8 @@ Have a great semester!
 
 thank you for your registration for the {{program}} in the {{semester}}.
 
-Unfortunately, we could not find a mentor for you for now, because there were more mentees than mentors.
-If more mentors register later, we will contact you again – you do not need to do anything.
+Unfortunately, we could not find a fitting mentor for you for now.
+If a fitting mentor registers later, we will contact you again – you do not need to do anything.
 You are still very welcome at our monthly get-togethers – we will send you the dates by email.
 
 If you have questions, please contact us at {{programEmail}}.
@@ -118,8 +118,8 @@ Best regards,
 
 thank you very much for your registration as a mentor for the {{program}} in the {{semester}}.
 
-For now we have more mentors than mentees, so we could not give you a mentee. We are sorry!
-If more mentees register later, we will contact you again – you do not need to do anything.
+Unfortunately, we could not give you a fitting mentee for now. We are sorry!
+If a fitting mentee registers later, we will contact you again – you do not need to do anything.
 You are still very welcome at our monthly get-togethers.
 
 Best regards,
@@ -156,6 +156,51 @@ Best regards,
     },
   },
 };
+
+/**
+ * Earlier default texts. A saved template that still equals one of them was never changed by the user,
+ * so the newest default replaces it.
+ */
+const EARLIER_DEFAULT_BODIES: Partial<Record<TemplateKind, string[]>> = {
+  menteeUnmatched: [`Dear {{firstName}},
+
+thank you for your registration for the {{program}} in the {{semester}}.
+
+Unfortunately, we could not find a mentor for you for now, because there were more mentees than mentors.
+If more mentors register later, we will contact you again – you do not need to do anything.
+You are still very welcome at our monthly get-togethers – we will send you the dates by email.
+
+If you have questions, please contact us at {{programEmail}}.
+
+Best regards,
+{{signature}}`],
+  mentorUnmatched: [`Dear {{firstName}},
+
+thank you very much for your registration as a mentor for the {{program}} in the {{semester}}.
+
+For now we have more mentors than mentees, so we could not give you a mentee. We are sorry!
+If more mentees register later, we will contact you again – you do not need to do anything.
+You are still very welcome at our monthly get-togethers.
+
+Best regards,
+{{signature}}`],
+};
+
+/**
+ * Only the templates the user really changed. Unchanged defaults (also earlier ones) are left out,
+ * so a better default text reaches every browser.
+ */
+export function customTemplates(t: Partial<Record<TemplateKind, Template>> | undefined): Partial<Record<TemplateKind, Template>> {
+  const out: Partial<Record<TemplateKind, Template>> = {};
+  for (const k of Object.keys(t ?? {}) as TemplateKind[]) {
+    const v = t![k];
+    const d = DEFAULT_MAIL_SETTINGS.templates[k];
+    if (!v || !d) continue;
+    const unchanged = v.subject === d.subject && (v.body === d.body || (EARLIER_DEFAULT_BODIES[k] ?? []).includes(v.body));
+    if (!unchanged) out[k] = v;
+  }
+  return out;
+}
 
 export interface Draft {
   id: string;

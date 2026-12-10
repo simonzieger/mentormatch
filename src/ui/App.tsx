@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "preact/hooks";
 import * as XLSX from "xlsx-js-style";
-import { candidatesFor, makePair, pairKey, resolveConfig } from "../engine/match";
-import { DEFAULT_CONFIG, type Field, type MatchConfig, type Mentee, type Mentor, type Pair, type UnmatchedMentee } from "../engine/types";
+import { makePair, pairKey, resolveConfig } from "../engine/match";
+import { DEFAULT_CONFIG, type Field, type MatchConfig, type Mentee, type Mentor, type Pair } from "../engine/types";
+import { unmatchedWithReasons } from "../io/openReasons";
 import { autoMap, headerId, indexOfHeaderId, type Role } from "../io/columns";
-import { DEFAULT_MAIL_SETTINGS, semesterFromArrivals, suggestSemester, type MailSettings } from "../io/email";
+import { DEFAULT_MAIL_SETTINGS, customTemplates, semesterFromArrivals, suggestSemester, type MailSettings } from "../io/email";
 import { buildWorkbook, workbookBytes } from "../io/exporter";
 import { frequentLanguageIds, guessRoundStart, readSheet, refineByContent, toPeople, type Sheet } from "../io/importer";
 import { makeSample } from "../io/sample";
@@ -63,12 +64,13 @@ export function App() {
   const [sinceChoice, setSinceChoice] = useState<Date | null | undefined>(undefined); // undefined = automatic
   const [error, setError] = useState("");
   const [rawConfig, setRawConfig] = usePersistent<MatchConfig>("config", DEFAULT_CONFIG);
-  const [savedMail, setMail] = usePersistent<MailSettings>("mail", DEFAULT_MAIL_SETTINGS);
-  // New template kinds must exist also when older templates are saved in the browser.
+  const [savedMail, saveMail] = usePersistent<MailSettings>("mail", DEFAULT_MAIL_SETTINGS);
+  // Only changed templates are stored; all others always come from the newest defaults.
   const mail = useMemo(
-    () => ({ ...savedMail, templates: { ...DEFAULT_MAIL_SETTINGS.templates, ...savedMail.templates } }),
+    () => ({ ...savedMail, templates: { ...DEFAULT_MAIL_SETTINGS.templates, ...customTemplates(savedMail.templates) } }),
     [savedMail],
   );
+  const setMail = (m: MailSettings) => saveMail({ ...m, templates: customTemplates(m.templates) as MailSettings["templates"] });
   const [roundMode, setRoundMode] = useState<RoundMode | null>(null);
   /** true if the app chose the main round itself (only exports were dropped). */
   const [autoMain, setAutoMain] = useState(false);
@@ -370,18 +372,6 @@ export function App() {
     setPairs(pairs.filter((p) => p.menteeId !== menteeId));
   }
 
-  function unmatchedMentees(): UnmatchedMentee[] {
-    const matched = new Set(pairs.map((p) => p.menteeId));
-    return mentees
-      .filter((m) => !matched.has(m.id))
-      .map((m) => ({
-        id: m.id,
-        reason: candidatesFor(m, mentors, config).some((c) => c.score.compatible && !forbidden.has(pairKey(c.mentor.id, m.id)))
-          ? "allMentorsFull"
-          : "noCompatibleMentor",
-      }));
-  }
-
   // What the result Excel would contain: pairs and withdrawals. A different value means "not saved".
   const resultSig = useMemo(
     () => JSON.stringify([pairs.map((p) => pairKey(p.mentorId, p.menteeId)).sort(), [...ctx.withdrawn].sort()]),
@@ -401,7 +391,11 @@ export function App() {
 
   function onExcel() {
     const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since);
-    const wb = buildWorkbook({ mentors, mentees, pairs, unmatchedMentees: unmatchedMentees(), config, since, state: next, firstRound: ctx.firstRound });
+    const open = unmatchedWithReasons(mentors, mentees, pairs, forbidden, config);
+    const wb = buildWorkbook({
+      mentors, mentees, pairs, unmatchedMentees: open.mentees, unmatchedMentors: open.mentors,
+      config, since, state: next, firstRound: ctx.firstRound,
+    });
     // Date and time in the name: every save is a new version, older versions stay.
     const label = roundSlug(ctx.roundIndex);
     const savedAt = next.rounds[next.rounds.length - 1].date;

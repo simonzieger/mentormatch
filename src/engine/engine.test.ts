@@ -320,3 +320,22 @@ describe("normalize (BayernCollab formats)", () => {
     expect(fixMojibake("MÃ¼ller")).toBe("Müller");
   });
 });
+
+describe("mentors without a mentee", () => {
+  it("reports them with a reason, like mentees without a mentor", () => {
+    const m = (id: string, field: "informatics" | "ece") => ({
+      role: "mentor" as const, id, email: id, firstName: id, lastName: "", gender: "female" as const, birthDate: null, nationality: "",
+      field, studyProgram: "", level: "msc" as const, languages: [], hobbies: [], comments: "", registeredAt: null,
+      germanSkills: true, capacity: 1, preferredCountry: "", availableFrom: null,
+    });
+    const e = (id: string) => ({
+      role: "mentee" as const, id, email: id, firstName: id, lastName: "", gender: "male" as const, birthDate: null, nationality: "",
+      field: "informatics" as const, studyProgram: "", level: "msc" as const, languages: [], hobbies: [], comments: "", registeredAt: null,
+      homeCountry: "", homeUniversity: "", wantsGermanSpeaker: false, wantsSameGender: false, arrivalDate: null,
+    });
+    const r = match({ mentors: [m("A", "informatics"), m("B", "informatics"), m("E", "ece")], mentees: [e("x")] });
+    expect(r.pairs).toHaveLength(1);
+    expect(r.unmatchedMentors.map((u) => u.reason).sort()).toEqual(["allMenteesMatched", "noCompatibleMentee"]);
+    expect(r.unmatchedMentorIds).toHaveLength(2);
+  });
+});

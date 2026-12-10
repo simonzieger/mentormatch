@@ -4,7 +4,7 @@
  */
 import { capacityOf, pairKey, resolveConfig } from "../engine/match";
 import { scorePair } from "../engine/scoring";
-import type { MatchConfig, Mentee, Mentor, Pair } from "../engine/types";
+import type { MatchConfig, Mentee, Mentor, Pair, UnmatchedMentee, UnmatchedMentor } from "../engine/types";
 
 const name = (p: Mentor | Mentee) => `${p.firstName} ${p.lastName}`.trim();
 const list = (people: (Mentor | Mentee)[]) =>
@@ -73,4 +73,28 @@ export function mentorOpenReason(
   if (openReleased.length) return { text: `Released from ${list(openReleased)} earlier`, actionable: true };
   if (fitting.length) return { text: "All fitting mentees already have a mentor", actionable: false };
   return { text: "No mentee in a fitting field", actionable: false };
+}
+
+/**
+ * Everybody without a partner after the review, on both sides, with a short reason for the result Excel.
+ * No side is assumed to be the larger one.
+ */
+export function unmatchedWithReasons(
+  mentors: Mentor[],
+  mentees: Mentee[],
+  pairs: Pair[],
+  forbidden: Set<string>,
+  config: MatchConfig,
+): { mentees: UnmatchedMentee[]; mentors: UnmatchedMentor[] } {
+  const fits = (mr: Mentor, me: Mentee) => !forbidden.has(pairKey(mr.id, me.id)) && scorePair(mr, me, config).compatible;
+  const matchedMentees = new Set(pairs.map((p) => p.menteeId));
+  const usedMentors = new Set(pairs.map((p) => p.mentorId));
+  return {
+    mentees: mentees
+      .filter((m) => !matchedMentees.has(m.id))
+      .map((m) => ({ id: m.id, reason: mentors.some((mr) => fits(mr, m)) ? "allMentorsFull" : "noCompatibleMentor" })),
+    mentors: mentors
+      .filter((m) => !usedMentors.has(m.id))
+      .map((m) => ({ id: m.id, reason: mentees.some((me) => fits(m, me)) ? "allMenteesMatched" : "noCompatibleMentee" })),
+  };
 }

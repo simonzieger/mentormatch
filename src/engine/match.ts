@@ -34,6 +34,7 @@ import {
   type Pair,
   type PairScore,
   type UnmatchedMentee,
+  type UnmatchedMentor,
 } from "./types";
 
 const SCALE = 10; // scores have one decimal place; the flow works with integers
@@ -154,12 +155,20 @@ export function match(input: MatchInput): MatchResult {
     .map((m) => ({ id: m.id, reason: hasCandidate.has(m.id) ? "allMentorsFull" : "noCompatibleMentor" }));
 
   const usedMentors = new Set(pairs.map((p) => p.mentorId));
-  const unmatchedMentorIds = mentors.filter((m) => !usedMentors.has(m.id)).map((m) => m.id);
+  const unmatchedMentors: UnmatchedMentor[] = mentors
+    .filter((m) => !usedMentors.has(m.id))
+    .map((m) => ({
+      id: m.id,
+      reason: mentees.some((e) => !forbidden.has(pairKey(m.id, e.id)) && scorePair(m, e, config).compatible)
+        ? "allMenteesMatched"
+        : "noCompatibleMentee",
+    }));
 
   return {
     pairs: sortPairs(pairs, mentors),
     unmatchedMentees,
-    unmatchedMentorIds,
+    unmatchedMentors,
+    unmatchedMentorIds: unmatchedMentors.map((u) => u.id),
     stats: computeStats(pairs, mentors, mentees),
   };
 }

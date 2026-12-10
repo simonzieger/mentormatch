@@ -93,7 +93,7 @@ export function MatchStep(p: Props) {
         <Stat value={`${stats.matched}/${stats.mentees}`} label="mentees with a mentor" good={stats.matched === stats.mentees} />
         <Stat value={stats.crossField} label="other field (Math↔Informatics)" warn={stats.crossField > 0} />
         <Stat value={stats.mentorsWithSeveral} label="mentors with several mentees" />
-        <Stat value={freeMentors.length} label="mentors without mentee" />
+        <Stat value={`${p.mentors.length - freeMentors.length}/${p.mentors.length}`} label="mentors with a mentee" good={freeMentors.length === 0} />
         <Stat value={look.size} label="pairs need a look" warn={look.size > 0} onClick={() => setView("look")} />
       </div>
 

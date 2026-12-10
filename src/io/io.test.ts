@@ -68,7 +68,13 @@ describe("import -> match -> export", () => {
     const wb = buildWorkbook({ mentors, mentees, ...result, config: resolveConfig(), since: sinceMentee, state, firstRound: rm.ctx.firstRound });
     const bytes = workbookBytes(wb);
     const back = XLSX.read(bytes, { type: "array" });
-    expect(back.SheetNames).toEqual(["Matches", "Mentees without match", "Mentors", "Status", "Rounds", "Settings"]);
+    expect(back.SheetNames).toEqual(["Matches", "Mentees without match", "Mentors without match", "Mentor places", "Status", "Rounds", "Settings"]);
+    const rowsOf = (name: string) => XLSX.utils.sheet_to_json<Record<string, unknown>>(back.Sheets[name]);
+    expect(rowsOf("Mentees without match")).toHaveLength(result.unmatchedMentees.length);
+    expect(rowsOf("Mentors without match")).toHaveLength(result.unmatchedMentors.length);
+    expect(rowsOf("Mentor places")).toHaveLength(mentors.length);
+    const free = rowsOf("Mentor places").map((r) => Number(r.Free));
+    expect(free).toEqual([...free].sort((a, b) => b - a)); // free places first
     expect(readState(bytes.buffer as ArrayBuffer)?.people.size).toBe(mentors.length + mentees.length);
 
     const drafts = buildDrafts(DEFAULT_MAIL_SETTINGS, mentors, mentees, result.pairs,
@@ -198,5 +204,19 @@ describe("test mode", () => {
     expect(t.subject).toBe("[TEST] Hi");
     expect(t.body.startsWith("TEST – this mail would go to: a@x.org, b@x.org, CC team@x.org\n\nText")).toBe(true);
     expect(toTestAddress([d], "")).toEqual([d]);
+  });
+});
+
+describe("saved templates", () => {
+  it("keeps only changed templates, so new default texts reach every browser", async () => {
+    const { customTemplates, DEFAULT_MAIL_SETTINGS: D } = await import("./email");
+    const old = "Dear {{firstName}},\n\nthank you very much for your registration as a mentor for the {{program}} in the {{semester}}.\n\nFor now we have more mentors than mentees, so we could not give you a mentee. We are sorry!\nIf more mentees register later, we will contact you again – you do not need to do anything.\nYou are still very welcome at our monthly get-togethers.\n\nBest regards,\n{{signature}}";
+    const mine = { subject: "My subject", body: "My text" };
+    const kept = customTemplates({
+      match: D.templates.match,
+      mentorUnmatched: { subject: D.templates.mentorUnmatched.subject, body: old },
+      menteeUnmatched: mine,
+    });
+    expect(kept).toEqual({ menteeUnmatched: mine });
   });
 });

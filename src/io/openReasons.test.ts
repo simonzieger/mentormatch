@@ -50,3 +50,30 @@ describe("why somebody is open", () => {
     expect(mentorOpenReason(mentor("Free"), [other], pairs, new Set(), config).text).toBe("All fitting mentees already have a mentor");
   });
 });
+
+describe("people without a partner – both sides", () => {
+  it("gives reasons for mentees and for mentors, whichever side is larger", async () => {
+    const { unmatchedWithReasons } = await import("./openReasons");
+    // More mentors than mentees: one informatics mentor is left over, the ECE mentor has no fitting mentee.
+    const A = mentor("A", { field: "informatics" });
+    const B = mentor("B", { field: "informatics" });
+    const E = mentor("E", { field: "ece" });
+    const x = mentee("x", { field: "informatics" });
+    const pairs = [makePair(A, x, config, false)];
+    const r = unmatchedWithReasons([A, B, E], [x], pairs, new Set(), config);
+    expect(r.mentees).toEqual([]);
+    expect(r.mentors).toEqual([
+      { id: "B", reason: "allMenteesMatched" },
+      { id: "E", reason: "noCompatibleMentee" },
+    ]);
+    // More mentees than mentors: the mirror case.
+    const y = mentee("y", { field: "informatics" });
+    const z = mentee("z", { field: "ece" });
+    const r2 = unmatchedWithReasons([A], [x, y, z], pairs, new Set(), config);
+    expect(r2.mentees).toEqual([
+      { id: "y", reason: "allMentorsFull" },
+      { id: "z", reason: "noCompatibleMentor" },
+    ]);
+    expect(r2.mentors).toEqual([]);
+  });
+});
