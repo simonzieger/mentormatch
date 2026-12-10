@@ -8,7 +8,7 @@
 
 import type { Field } from "../engine/types";
 
-export type FormFieldType = "text" | "select" | "select2" | "smartselect2" | "date" | "datetime" | "textarea" | "checkbox";
+export type FormFieldType = "text" | "radio" | "select" | "select2" | "smartselect2" | "date" | "datetime" | "textarea" | "checkbox";
 export type FormFor = "both" | "mentor" | "mentee";
 
 export interface FormField {
@@ -95,8 +95,12 @@ const hobbies = withIds(FORM_HOBBIES);
 
 export const FORM_FIELDS: FormField[] = [
   // ---- for everybody
-  { name: "role", label: "I register as", type: "select", for: "both", required: true, options: [["mentor", "Mentor"], ["mentee", "Mentee"]],
-    description: "Mentor: you study at TUM and want to help. Mentee: you are an international student coming to TUM. The questions for your role appear below." },
+  // The first question. The options describe the situation, not the words "mentor"/"mentee" (people mix them up);
+  // the importer maps them back by option id or label (ROLE_BY_LABEL).
+  { name: "role", label: "I register as", type: "radio", for: "both", required: true, options: [
+    ["mentor", "I already study at TUM and would like to help someone who is new"],
+    ["mentee", "I am new at TUM, coming from abroad, and would like help to get started"],
+  ] },
   { name: "semester", label: "Semester", type: "text", for: "both", auto: true },
   { name: "firstName", label: "First name(s)", type: "text", for: "both", required: true,
     description: "Please enter your first name(s) as it appears (they appear) in your passport." },
@@ -118,24 +122,24 @@ export const FORM_FIELDS: FormField[] = [
   { name: "hobby3", label: "Hobby 3", type: "select", for: "both", options: hobbies },
   // ---- only for mentors (shown when "I register as" is Mentor)
   { name: "studyProgram", label: "TUM study program", type: "select2", for: "mentor", options: withIds(FORM_STUDY_PROGRAMS),
-    description: "TUM study program: the program you are currently enrolled in." },
+    description: "The program you are enrolled in now." },
   { name: "germanSkills", label: "German skills", type: "select", for: "mentor", options: yesNo,
-    description: "German skills: are they good enough to converse with a mentee learning German?" },
+    description: "Is your German good enough to talk with a mentee who is learning German?" },
   { name: "capacity", label: "Mentoring capacities", type: "select", for: "mentor", options: [["1", "1"], ["2", "2"], ["3", "3"]],
-    description: "Mentoring capacities: can you support one, two or three mentees?" },
+    description: "How many mentees can you support: one, two or three?" },
   { name: "availableFrom", label: "Availability", type: "date", for: "mentor",
-    description: "Availability: the date from which on you will be in Munich for your mentee (actual date, not start of semester). If unclear, please provide your best guess. We expect you to be in contact with your mentee via email right after the matching." },
+    description: "From when are you in Munich for your mentee? The actual date, not the start of the semester – a best guess is fine. Please write to your mentee by email right after the matching, also before this date." },
   { name: "preferredCountry", label: "Preferred mentee country", type: "smartselect2", for: "mentor", rawValues: COUNTRIES,
-    description: "Preferred mentee country (optional): depending on availability, we may or may not be able to consider your wish. We expect you to be open to support mentees of any nationality." },
+    description: "Optional. We try to consider it, but please be open to mentees of any nationality." },
   // ---- only for mentees (shown when "I register as" is Mentee)
   { name: "homeCountry", label: "Country of home university", type: "smartselect2", for: "mentee", rawValues: COUNTRIES,
-    description: "Country of your home university" },
+    description: "The country of the university you come from." },
   { name: "homeUniversity", label: "Home university", type: "text", for: "mentee",
-    description: "Home university: the official name of your home university or the university of your first degree (as on your transcript)." },
+    description: "The official name of your home university, or of the university of your first degree (as on your transcript)." },
   { name: "arrivalDate", label: "Arrival date", type: "date", for: "mentee",
-    description: "Arrival date: your actual arrival date in Germany, not the start of the semester. If unclear, please provide your best guess." },
+    description: "When do you arrive in Germany? The actual date, not the start of the semester – a best guess is fine." },
   { name: "wantsGermanSpeaker", label: "German speaking mentor preference", type: "select", for: "mentee", options: yesNo,
-    description: "Would you prefer a German-speaking mentor? We may or may not be able to consider your wish depending on the language skills of our mentors." },
+    description: "Would you like a mentor who speaks German with you? We try to consider it, depending on our mentors." },
   // ---- for everybody (shown after the role questions)
   { name: "wantsSameGender", label: "Gender match", type: "select", for: "both", options: [
     ["yes", "yes, I prefer a match of the same gender"], ["no", "no, I am happy with a match of any gender"],
@@ -145,6 +149,11 @@ export const FORM_FIELDS: FormField[] = [
   { name: "commitment", label: "Commitment", type: "checkbox", for: "both", required: true },
   { name: "consent", label: "Confirmation", type: "checkbox", for: "both", required: true },
 ];
+
+/** Option label of the role question (folded) -> role. */
+export const ROLE_BY_LABEL = new Map<string, "mentor" | "mentee">(
+  FORM_FIELDS.find((f) => f.name === "role")!.options!.map(([id, label]) => [label.toLowerCase(), id as "mentor" | "mentee"]),
+);
 
 /** Fields that only one role sees. */
 export const ROLE_FIELDS = (role: "mentor" | "mentee") => FORM_FIELDS.filter((f) => f.for === role).map((f) => f.name);

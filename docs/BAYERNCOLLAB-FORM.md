@@ -14,7 +14,9 @@ The app still reads the two old exports, so nothing breaks during the change.
 
 | | Old pages | New page |
 |---|---|---|
-| Role | two pages | first question *I register as* (Mentor / Mentee); the questions of the other role are hidden |
+| Role | two pages | first question *Which describes you?* – two plain options (“I already study at TUM …” / “I am new at TUM …”), because people mix up *mentor* and *mentee* |
+| Flow | one long form | five steps in panels; each step appears when the one before is answered (see *Rules*) |
+| Page text | long text above the form | short intro, *How it works* in three steps, details in expandable sections |
 | Semester | only in the text | set automatically for each entry (not shown in the form) – the app filters by it, no more guessing by date |
 | Hobbies | mentors: data page, mentees: fixed list | one fixed list for both (the old mentee list) |
 | Languages | data page (exported as IDs) | one fixed list for both |
@@ -37,7 +39,7 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 1. In the space of the mentoring programs: **Create** a new blank page, title e.g. *CIT Mentoring Programs – Registration*.
 2. Open the **source editor** (`<>`), delete everything, paste the whole content of `bayerncollab-page.xml`, apply.
 3. Replace `[SEMESTER]` (twice) and `[DATE]` in the text.
-4. Publish. Test: choose *Mentor* – the mentor questions appear; choose *Mentee* – the mentee questions appear instead.
+4. Publish (the form does not show in the preview). Test: at first only step 1 is visible. Choose an option – step 2 appears. Choose the subject area – the rest appears, with the questions for the chosen role only.
 5. Make 2–3 test registrations, export them (form admin menu → Export → Excel or CSV), drop the file into MentorMatch. Then delete the test entries.
 6. Keep the old pages locked and link the new one.
 
@@ -51,11 +53,11 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 
 ## The form
 
-"Both" = shown for mentors and mentees. Role fields carry their question as help text, so question and field disappear together when the other role is chosen. The labels are what MentorMatch looks for in the export; small changes are fine (columns can be assigned by hand in the app, and it remembers them).
+"Both" = shown for mentors and mentees. The form has five steps, each a Confluence *panel*: 1 Which describes you? · 2 About you · 3 Helping as a mentor / Your start at TUM · 4 What you would like to share · 5 Almost done. The labels are what MentorMatch looks for in the export; small changes are fine (columns can be assigned by hand in the app, and it remembers them).
 
 | Field name | Label | Type | For | Required |
 |---|---|---|---|---|
-| `role` | I register as | select: Mentor · Mentee | both | yes |
+| `role` | I register as | radio: “I already study at TUM …” (mentor) · “I am new at TUM …” (mentee) | both | yes |
 | `semester` | Semester | text, set automatically, hidden | both | – |
 | `firstName` | First name(s) | text | both | yes |
 | `lastName` | Family name (last name, surname) | text | both | yes |
@@ -83,7 +85,13 @@ Role fields are not required in ConfiForms (a hidden required field could block 
 
 ### Rules
 
-- **Show by role:** five *Field Definition Rules*, all watching `role`. `role:mentor` shows the mentor fields and hides the mentee fields; `role:mentee` does the opposite; `role:[empty]` hides both blocks until a role is chosen. ConfiForms does not undo a *Show field* rule by itself, so each case has its own rule.
+- **Steps:** four *Field Definition Rules* of the type *Show container*, each with *reverse rule* (so they also hide again):
+  - `!role:[empty]` → step 2
+  - `role:mentor AND !subjectArea:[empty]` → step 3 for mentors
+  - `role:mentee AND !subjectArea:[empty]` → step 3 for mentees
+  - `!role:[empty] AND !subjectArea:[empty]` → steps 4 and 5
+
+  A rule finds its panel by a CSS selector: the panel that contains the anchor of the step (e.g. `cfstepabout`) or one of its fields (`#i_firstName`). If a rule does not work in BayernCollab, its panel just stays visible: the form still works, only less guided.
 - **Timestamp and semester:** as the timestamp on the old mentor page – set when the entry is created, hidden in the form.
 - **Confirmation mail** after each registration: the thank-you of the old pages, name, email and subject area to check, what happens next, how to withdraw, the contact addresses.
 

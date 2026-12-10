@@ -43,49 +43,64 @@ const rows = (names) =>
       return `<tr><td>${esc(f.label)}${f.required ? ` ${star}` : ""}</td><td><div class="content-wrapper"><p>${field(n)}</p></div></td></tr>`;
     })
     .join("")}</tbody></table>`;
-/** Role fields: only the field, its question is the description – so both disappear together. */
-const roleBlock = (names) => names.map((n) => `<p>${field(n)}</p>`).join("");
 
-/** Show the fields of one role only when that role is chosen (the reverse rule is created by ConfiForms). */
-// ConfiForms does not undo a "Show field" rule by itself, so every case has its own rule:
-// the chosen role shows its questions and hides the questions of the other role.
-const roleRule = (condition, fields, action) =>
+// ---------------------------------------------------------------- steps
+//
+// The form is a row of panels ("steps"). Only the first is visible at the start; the next ones appear
+// as the person answers (ConfiForms rule "Show container", with the reverse rule hiding it again).
+// A rule finds its panel by a CSS selector: the panel that contains a field input (#i_<field>, set by
+// ConfiForms) or the anchor of the step (Confluence prefixes anchor ids with the page title, hence *=).
+// If a rule does not work, its panel simply stays visible – the form still works, only less guided.
+
+const anchor = (id) => macro("anchor", [param("", id)]);
+const panel = (id, title, body) => macro("panel", [param("title", title)], `<p>${anchor(id)}</p>${body}`);
+const sel = (id, input) => `.panel:has([id*='${id}']), .panel:has(#i_${input})`;
+const showWhen = (condition, watched, selectors) =>
   `<p>${macro("confiform-field-definition-rules", [
     param("condition", condition),
-    param("fieldName", fields.join(",")),
-    param("action", action),
-    param("actionFieldName", "role"),
+    param("action", "Show container"),
+    param("actionFieldName", watched),
+    param("values2", selectors.join(", ")),
+    param("withReverseRule", "true"),
   ])}</p>`;
-const other = (role) => (role === "mentor" ? "mentee" : "mentor");
-const showFor = (role) =>
-  roleRule(`role:${role}`, ROLE_FIELDS(role), "Show field") + "\n" + roleRule(`role:${role}`, ROLE_FIELDS(other(role)), "Hide field");
 
-// ---------------------------------------------------------------- page text (from the old pages)
+const STEP = {
+  about: sel("cfstepabout", "firstName"),
+  mentor: sel("cfstepmentor", "germanSkills"),
+  mentee: sel("cfstepmentee", "homeUniversity"),
+  match: sel("cfstepmatch", "hobby1"),
+  finish: sel("cfstepfinish", "consent"),
+};
+const roleChosen = "!role:[empty]";
+const aboutDone = "!subjectArea:[empty]";
+const stepRules = [
+  showWhen(roleChosen, "role", [STEP.about]),
+  showWhen(`role:mentor AND ${aboutDone}`, "role,subjectArea", [STEP.mentor]),
+  showWhen(`role:mentee AND ${aboutDone}`, "role,subjectArea", [STEP.mentee]),
+  showWhen(`${roleChosen} AND ${aboutDone}`, "role,subjectArea", [STEP.match, STEP.finish]),
+].join("\n");
 
-const intro = `<p><strong>Welcome to the registration form for the MINGA Mentoring Program (TUM CIT Informatics), the Buddy Program (TUM CIT Mathematics) and the MIX Mentoring Program (TUM CIT Electrical and Computer Engineering)!</strong></p>
-<p>This form is used for registering as a mentor or as a mentee in one of the above-mentioned programs. Depending on your field of study, you will be matched within the appropriate program.</p>
-<p>All fields marked with an asterisk (*) are required. Additional information can be entered at the end of the form. An email confirming your registration will be sent to your email address.</p>
-<p><u><strong>What are the Mentoring Programs about?</strong></u></p>
-<p>Mentors voluntarily assist their assigned mentee(s) during their stay. This includes, but is not limited to, supporting mentees in administrative matters, study questions, choice of courses, tips for accommodation, adaptation to life in Munich, and further questions.</p>
-<p>Mentors can also show their mentees the beautiful beer gardens in Munich, take them to a sports match, or accompany them on a scenic hike. A mentor's function is not to serve as full-time support, but to ease the international student's transition to life at TUM. For mentors, the advantages are obvious: you can extend your international network, polish up your foreign language skills and gain intercultural competences. A mentorship can be a good preparation for a later stay abroad.</p>
-<p><u><strong>Get-Togethers</strong></u></p>
-<p>As part of the Mentoring Programs, we organize one get-together each month. These events can take place at various locations such as the famous Englischer Garten, student pubs or – during winter – at a Christmas market. These gatherings offer you the opportunity to meet other participants of your program. Information about get-togethers will be sent via email.<br />If you have been successfully matched for the new semester but have not received any information after the semester has started, please contact us (see contact details below).</p>
-<p><u><strong>Your Matching</strong></u></p>
-<p>The match will be made based on the information you provide, so perceive this form as a way to tell us whom you would like to meet and what you would like to share with your match. This registration matches mentors with international (exchange) students of the [SEMESTER] intake. International (exchange) students usually arrive between mid-September and beginning of October. Even if you are not (yet) in Munich at that time, please make sure to already establish email contact.</p>
-<p>Unfortunately, we are unable to guarantee a match for everybody who signs up, as the number of sign-ups is not known in advance. We will inform you about the outcome regardless. Registrations after the deadline are matched as long as places are free.</p>
-<p><u><strong>Commitment</strong></u></p>
-<p>You are expected to spend some time together (in person), as much as your schedule allows it, especially at the beginning of the semester. Get in touch with your match via email as soon as possible after the matching and be active yourself. There might be some breaks in the communication (e.g. during examination period or travelling time), but make sure that both sides of the Mentoring Match know about it. Please let us know if you receive no response.</p>
-<p><strong>Important for mentees:</strong> In case you postpone your TUM study start but have already been matched, please inform us as soon as possible about your withdrawal. You have to apply again for the next semester. Mentors only sign up for the upcoming semester and usually don't have the capacities to support you later.</p>
-<p><strong>Certificate for mentors:</strong> After the semester, mentors receive a certificate for their engagement by email.</p>
-<p><u><strong>Application Deadline</strong></u></p>
-<p><strong>For [SEMESTER]: [DATE]</strong></p>
-<p><u><strong>Contact Details</strong></u></p>
-<ul>
-<li>${mail(MINGA)} for the MINGA Mentoring Program &amp; Mathematics Buddy Program</li>
-<li>${mail(MIX)} for the MIX Mentoring Program</li>
-</ul>
-<p>We are looking forward to your participation! <ac:emoticon ac:name="slightly smiling face" ac:emoji-id="1f642" /></p>
+// ---------------------------------------------------------------- page text
+
+const intro = `<p><strong>Welcome to the CIT Mentoring Programs!</strong> Every semester, students of TUM School of CIT help international students who are new at TUM to get started in Munich – with paperwork, courses, finding your way around, and good company.</p>
+<p>There is one program for each subject area: <strong>MINGA</strong> (Informatics), <strong>Buddy</strong> (Mathematics) and <strong>MIX</strong> (Electrical and Computer Engineering). You register here once, and we match you within your subject area.</p>
+${macro("info", [param("title", "Registration for the [SEMESTER]: until [DATE]")], `<p>Registering takes about 5 minutes. Answer the first question below – the next questions appear step by step. After you send the form, you get a confirmation email.</p>`)}
+<p><strong>How it works</strong></p>
+<ol>
+<li><strong>Register</strong> with this form by the deadline.</li>
+<li><strong>Get your match:</strong> after the deadline we match people with the same subject area and shared interests, and send both of you an email. Registrations after the deadline are matched as long as places are free.</li>
+<li><strong>Meet:</strong> get in touch by email right away and meet in person when you are both in Munich. Once a month, there is also a get-together for everybody in the programs.</li>
+</ol>
+${macro("expand", [param("title", "What does a mentor do?")], `<p>Mentors voluntarily assist their mentee(s) during the first weeks: with administrative matters, study questions, the choice of courses, tips for accommodation, and life in Munich. They can also show their mentees a beer garden, go to a sports match, or join them on a hike. A mentor is not full-time support – the idea is to ease the start at TUM.</p>
+<p>For mentors, it is a chance to extend your international network, practise languages and gain intercultural experience – a good preparation for your own stay abroad. After the semester, mentors receive a certificate for their engagement by email.</p>`)}
+${macro("expand", [param("title", "Get-togethers")], `<p>Once a month, we organize a get-together – for example in the Englischer Garten, in a student pub or, in winter, at a Christmas market. It is a chance to meet the other participants of your program. You get the details by email. If you were matched but have not heard from us after the start of the semester, please contact us.</p>`)}
+${macro("expand", [param("title", "Good to know about the matching")], `<p>The match is based on what you tell us in this form – see it as a way to tell us whom you would like to meet and what you would like to share. This registration is for the international students of the [SEMESTER] intake; they usually arrive between mid-September and the beginning of October. Even if you are not in Munich yet at that time, please get in touch by email.</p>
+<p>We cannot guarantee a match for everybody, because we do not know in advance how many people register. We will let you know the outcome either way.</p>
+<p><strong>New students:</strong> if you postpone your start at TUM after you were matched, please tell us as soon as possible and register again for the next semester. Mentors only sign up for the upcoming semester.</p>`)}
+<p><strong>Contact:</strong> ${mail(MINGA)} (MINGA and Buddy) · ${mail(MIX)} (MIX)</p>
 <p><br /></p>`;
+
+const commitmentText = `<p>You are expected to spend some time together in person, as much as your schedule allows – especially at the beginning of the semester. Get in touch with your match by email as soon as possible after the matching and be active yourself. Breaks are fine (for example during exams or travels), as long as both of you know about them. Please let us know if you get no response.</p>`;
 
 const privacy = `<p><strong>DECLARATION OF CONSENT<br /></strong>With your permission, your data will be collected, processed, and used for the following purposes: registration and matching of mentors and mentees, and information about events of the Mentoring Programs.<br />The collection, processing, and use of your data take place on a voluntary basis. Your data will be saved for 5 years.<br />Furthermore, you can revoke your consent at any time without any adverse consequences.<br /><br />Please send any notice of cancellation to:<br />Technische Universität München; School of CIT, Boltzmannstrasse 3, 85748 Garching; E-Mail: ${mail(MINGA)} or ${mail(MIX)}<br />In the event of cancellation, your data will be deleted upon receipt of your notice.<br /><a href="https://wiki.tum.de/pages/viewpage.action?pageId=1572938">To the privacy policy of the Wiki system.</a><br />I have read and accept the terms of use of the wiki system.<br /><a href="https://wiki.tum.de/pages/viewpage.action?pageId=38149063">Terms of use</a></p>
 <p><strong>DATA CHECK<br /></strong>I have checked my entries and confirm they are complete and correct.</p>`;
@@ -93,34 +108,22 @@ const privacy = `<p><strong>DECLARATION OF CONSENT<br /></strong>With your permi
 // ---------------------------------------------------------------- form layout
 
 const layout = `${field("timestamp")}${field("semester")}
-<p><strong>Your role</strong></p>
-${rows(["role"])}
-<hr />
-<p><strong>Personal information</strong></p>
-${rows(["firstName", "lastName", "gender", "email", "nationality"])}
-<hr />
-<p><strong>Academic details</strong></p>
-${rows(["subjectArea"])}
-<hr />
-<p><strong>Language skills</strong></p>
-<p>We expect all applicants to have a sufficient knowledge of English and do not consider English skills for matching. Please indicate up to 3 languages, <strong>in descending order of priority</strong>, that you would like to speak with your match. You may skip one or more of these fields.</p>
+${panel("cfsteprole", "1 · Which describes you?", `<p>${field("role")}</p>
+<p><em>Not sure? If you are already enrolled at TUM and know your way around, choose the first option (you will be a <strong>mentor</strong>). If you are just coming to TUM from abroad – for a degree or an exchange – choose the second (you will be a <strong>mentee</strong>).</em></p>`)}
+${panel("cfstepabout", "2 · About you", rows(["firstName", "lastName", "gender", "email", "nationality", "subjectArea"]))}
+${panel("cfstepmentor", "3 · Helping as a mentor", `<p>As a mentor, you help one to three new international students of your subject area during their first weeks in Munich.</p>
+${rows(ROLE_FIELDS("mentor"))}`)}
+${panel("cfstepmentee", "3 · Your start at TUM", `<p>As a mentee, you get a TUM student of your subject area who helps you during your first weeks in Munich.</p>
+${rows(ROLE_FIELDS("mentee"))}`)}
+${panel("cfstepmatch", "4 · What you would like to share", `<p>Languages you would like to speak with your match, most important first. Everybody speaks English, so you do not need to list it. All optional.</p>
 ${rows(["language1", "language2", "language3"])}
-<hr />
-<p><strong>Hobbies and interests</strong></p>
-<p>Indicate up to 3 hobbies or interests (at least 1), <strong>in descending order of priority</strong>, that you can imagine to share and practice with your match in Munich. Hobbies are grouped together into interest areas.<br />For Informatics students: we do not list hobbies like programming, hacking, etc. as we belong to the subject area of Informatics – rest assured that you will have ample opportunity to practice computer science-related hobbies and skills anyway.</p>
+<p>Up to three hobbies or interests you would like to share in Munich, most important first (at least one). Programming and the like are not listed – you will have plenty of that anyway.</p>
 ${rows(["hobby1", "hobby2", "hobby3"])}
-<hr />
-<p><strong>Availability and wishes</strong></p>
-${roleBlock(ROLE_FIELDS("mentor"))}
-${roleBlock(ROLE_FIELDS("mentee"))}
-${rows(["wantsSameGender"])}
-<hr />
-<p><strong>Additional comments</strong></p>
-${rows(["comments"])}
-<p><br /></p>
-${macro("tip", [param("title", "I have read the commitment rules above and agree to follow them.")], `<p>${star} ${field("commitment")}</p>`)}
-${macro("tip", [param("title", "I confirm that the data I filled in is correct and complete. I have read the information carefully and agree to take part in one of the above-mentioned Mentoring Programs. I agree that my email address is forwarded to my match. I agree with the following privacy policy.")],
-  `${macro("expand", [param("title", "Privacy policy")], privacy)}<p>${star} ${field("consent")}</p>`)}`;
+${rows(["wantsSameGender"])}`)}
+${panel("cfstepfinish", "5 · Almost done", `${rows(["comments"])}
+${macro("tip", [param("title", "Commitment")], `${commitmentText}<p>${star} ${field("commitment")} I have read the commitment rules and agree to follow them.</p>`)}
+${macro("tip", [param("title", "Confirmation and privacy")], `<p>I confirm that my data is correct and complete. I agree to take part in one of the CIT Mentoring Programs, that my email address is forwarded to my match, and to the privacy policy below.</p>
+${macro("expand", [param("title", "Privacy policy")], privacy)}<p>${star} ${field("consent")} I agree.</p>`)}`)}`;
 
 // ---------------------------------------------------------------- the whole page
 
@@ -139,10 +142,8 @@ ${macro("confiform", [
 ], `<p>Field definitions</p>
 ${timestampDefinition}
 ${FORM_FIELDS.map(definition).join("\n")}
-<p>----- rules: show the questions of the chosen role -----</p>
-${showFor("mentor")}
-${showFor("mentee")}
-${roleRule("role:[empty]", [...ROLE_FIELDS("mentor"), ...ROLE_FIELDS("mentee")], "Hide field")}
+<p>----- rules: show the next step when the step before is answered -----</p>
+${stepRules}
 <p>----- timestamp and semester: set for each new entry, not shown in the form. Change the semester here every semester. -----</p>
 ${macro("confiform-ifttt", [param("extras4", "true"), param("action", "Create ConfiForms Entry"), param("event", "onCreated"), param("title", `entryId=[entry.id]&timestamp.timestamp=[now]&semester=${FORM_SEMESTER}`)], "<p><br /></p>")}
 <p>${macro("confiform-field-definition-rules", [param("fieldName", "timestamp,semester"), param("action", "Hide field")])}</p>
@@ -154,8 +155,9 @@ ${macro("confiform-ifttt", [
   param("title", "CIT Mentoring Programs: Registration - [entry.firstName] [entry.lastName]"),
   param("who", "[entry.email]"),
 ], `<p>Dear [entry.firstName],</p>
-<p>thank you for your registration as a [entry.role.label] in the CIT Mentoring Programs. Please check your most important details:</p>
+<p>thank you for your registration for the CIT Mentoring Programs. Please check your most important details:</p>
 <ul>
+<li>You registered as: [entry.role.label]</li>
 <li>Name: [entry.firstName] [entry.lastName]</li>
 <li>Email: [entry.email]</li>
 <li>Subject area: [entry.subjectArea.label]</li>

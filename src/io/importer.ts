@@ -2,7 +2,7 @@
  * Reads the Confluence/ConfiForms Excel export (xlsx, xls, csv, html table)
  * and turns rows into Mentor / Mentee objects.
  */
-import { FORM_HOBBIES, FORM_LANGUAGES, FORM_PROGRAM_FIELD, FORM_STUDY_PROGRAMS, optionId } from "./formSpec";
+import { FORM_HOBBIES, FORM_LANGUAGES, FORM_PROGRAM_FIELD, FORM_STUDY_PROGRAMS, ROLE_BY_LABEL, optionId } from "./formSpec";
 import * as XLSX from "xlsx-js-style";
 import {
   clean,
@@ -383,6 +383,8 @@ export function roleColumn(headers: string[]): number {
 
 const roleOf = (v: unknown): Role | null => {
   const s = fold(v);
+  const byLabel = ROLE_BY_LABEL.get(s); // new form: the options describe the situation
+  if (byLabel) return byLabel;
   if (s.startsWith("mentee")) return "mentee";
   if (s.startsWith("mentor")) return "mentor";
   return s.includes("mentee") ? "mentee" : s.includes("mentor") ? "mentor" : null;
