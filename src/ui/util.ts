@@ -91,3 +91,7 @@ export function watchMailtoOpened(onNothing: () => void, ms = 2500) {
     if (!left && document.hasFocus()) onNothing();
   }, ms);
 }
+
+export type RoundMode = "main" | "late" | "broadcast" | "certificates";
+/** Modes that need only the newest result Excel (no exports, no matching). */
+export const isMemoryOnly = (m: RoundMode | null) => m === "broadcast" || m === "certificates";

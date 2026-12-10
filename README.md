@@ -24,6 +24,7 @@ It reads the registration exports from BayernCollab (Confluence), matches intern
 - **Rounds with memory:** the result Excel remembers who is matched with whom, since when, who was told what and who withdrew. Late rounds keep existing pairs and send mails only for changes. Every save is a new version.
 - **Mails:** personal templates for matches, rejections, withdrawals and broadcasts. Send many at once with the **Outlook package** (drafts in Outlook, check, send all), or one by one.
 - **Safety checks** for stale files, a second main round, a wrong semester in the mails, unsaved results, changed email addresses, people registered twice or in both roles.
+- **Certificates:** a formal PDF certificate of participation for each mentor, with signature, sent as an attachment.
 - **Demo data** for a main round and a late round, to practice without real people.
 
 | Load | Mails & result | Broadcast |

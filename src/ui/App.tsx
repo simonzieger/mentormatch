@@ -22,6 +22,8 @@ import {
   type MatchState,
 } from "../io/rounds";
 import { BroadcastStep } from "./BroadcastStep";
+import { CertificateStep } from "./CertificateStep";
+import { DEFAULT_CERTIFICATE_SETTINGS, type CertificateSettings } from "../io/certificate";
 import { recipientsFromState } from "../io/broadcast";
 import { fmtDateTime } from "../io/format";
 import { ExportStep } from "./ExportStep";
@@ -29,12 +31,12 @@ import { applyMenteeChange, planMenteeChange } from "../io/manual";
 import { Guide } from "./Guide";
 import { ImportStep } from "./ImportStep";
 import { MatchStep } from "./MatchStep";
-import { cls, download, loadJson, nowTime, saveJson, today, usePersistent } from "./util";
+import { cls, download, isMemoryOnly, loadJson, nowTime, saveJson, today, usePersistent, type RoundMode } from "./util";
 
-type Step = 1 | 2 | 3 | 4;
+type Step = 1 | 2 | 3 | 4 | 5;
 const NO_MENTORS: Mentor[] = [];
 const NO_MENTEES: Mentee[] = [];
-export type RoundMode = "main" | "late" | "broadcast";
+export type { RoundMode } from "./util";
 
 /** Saved column choices of the user, by header text, so they survive the next export. */
 function applySavedMapping(sheet: Sheet, role: Role): Sheet {
@@ -95,6 +97,16 @@ export function App() {
   // Finishing the round: were the mails sent out, and which result was saved last?
   const [mailsOut, setMailsOut] = useState(false);
   const [saved, setSaved] = useState<{ file: string; sig: string } | null>(null);
+  // Certificates: texts and signer are settings; the signature image is stored only if the user wants it.
+  const [certSettings, setCertSettings] = usePersistent<CertificateSettings>("certificate", DEFAULT_CERTIFICATE_SETTINGS);
+  const [signature, setSignature] = useState<{ dataUrl: string; remember: boolean } | null>(() => {
+    const url = loadJson<string>("signature", "");
+    return url ? { dataUrl: url, remember: true } : null;
+  });
+  useEffect(() => {
+    if (signature?.remember) saveJson("signature", signature.dataUrl);
+    else saveJson("signature", "");
+  }, [signature]);
   // Test mode: all mails to one address. Not stored – a reload turns it off.
   const [testTo, setTestTo] = useState("");
 
@@ -201,7 +213,7 @@ export function App() {
       const last = (m: { state: MatchState }) => m.state.rounds[m.state.rounds.length - 1];
       memories.sort((x, y) => last(y).index - last(x).index || last(y).date.getTime() - last(x).date.getTime());
       setMemory(memories[0]);
-      setRoundMode((m) => (m === "broadcast" ? m : "late"));
+      setRoundMode((m) => (isMemoryOnly(m) ? m : "late"));
       setAutoMain(false);
       if (memories.length > 1) {
         errors.push(`${memories.length} result Excels were dropped. The newest one is used: ${memories[0].fileName}.`);
@@ -387,7 +399,7 @@ export function App() {
     () => JSON.stringify([pairs.map((p) => pairKey(p.mentorId, p.menteeId)).sort(), [...ctx.withdrawn].sort()]),
     [pairs, ctx],
   );
-  const unsaved = roundMode !== "broadcast" && pairs.length > 0 && step >= 2 && saved?.sig !== resultSig;
+  const unsaved = !isMemoryOnly(roundMode) && pairs.length > 0 && step >= 2 && saved?.sig !== resultSig;
   // Closing the tab with a result that is not saved: the browser asks first.
   useEffect(() => {
     if (!unsaved) return;
@@ -418,12 +430,12 @@ export function App() {
 
   const roundReady = roundMode === "main" || (roundMode === "late" && !!memory);
   const ready = importedMentors.length > 0 && importedMentees.length > 0 && roundReady;
-  const broadcastOnly = roundMode === "broadcast";
+  const broadcastOnly = isMemoryOnly(roundMode);
   const broadcastReady = broadcastOnly ? !!memory : ready;
 
   // Recipients for the broadcast: the loaded memory, or the current result of this session.
   const broadcast = useMemo(() => {
-    if (step !== 4) return null;
+    if (step !== 4 && step !== 5) return null;
     if (broadcastOnly) {
       if (!memory) return null;
       const last = memory.state.rounds[memory.state.rounds.length - 1];
@@ -447,9 +459,9 @@ export function App() {
       suggestSemester((broadcastOnly ? memory?.state : state)?.rounds[0]?.date ?? new Date())
     );
   }, [broadcastOnly, importedMentees, memory, state, semester]);
-  const steps: [Step, string][] = [[1, "Load"], [2, "Check matching"], [3, "Mails & result"], [4, "Broadcast"]];
-  const roundTag = broadcastOnly ? "Broadcast" : roundReady ? roundLabel(ctx.roundIndex) : "";
-  const enabled = (n: Step) => n === 1 || (n === 4 ? broadcastReady : !broadcastOnly && ready);
+  const steps: [Step, string][] = [[1, "Load"], [2, "Check matching"], [3, "Mails & result"], [4, "Broadcast"], [5, "Certificates"]];
+  const roundTag = roundMode === "broadcast" ? "Broadcast" : roundMode === "certificates" ? "Certificates" : roundReady ? roundLabel(ctx.roundIndex) : "";
+  const enabled = (n: Step) => n === 1 || (n >= 4 ? broadcastReady : !broadcastOnly && ready);
 
   return (
     <div class="app">
@@ -538,7 +550,7 @@ export function App() {
             onSemester={setSemesterChoice}
             fieldValues={fieldValues}
             onFieldValue={(key, f) => setFieldValues({ ...fieldValues, [key]: f })}
-            onNext={() => setStep(broadcastOnly ? 4 : 2)}
+            onNext={() => setStep(roundMode === "certificates" ? 5 : broadcastOnly ? 4 : 2)}
             error={error}
           />
         )}
@@ -591,6 +603,21 @@ export function App() {
         )}
         {step === 4 && broadcast && (
           <BroadcastStep recipients={broadcast.recipients} source={broadcast.source} mail={mail} onMail={setMail} semesterHint={semesterHint} testTo={testTo} onTestTo={setTestTo} />
+        )}
+        {step === 5 && broadcast && (
+          <CertificateStep
+            recipients={broadcast.recipients}
+            source={broadcast.source}
+            mail={mail}
+            onMail={setMail}
+            settings={certSettings}
+            onSettings={setCertSettings}
+            signature={signature}
+            onSignature={setSignature}
+            semesterHint={semesterHint}
+            testTo={testTo}
+            onTestTo={setTestTo}
+          />
         )}
       </main>
       {showGuide && <Guide onClose={() => setShowGuide(false)} />}

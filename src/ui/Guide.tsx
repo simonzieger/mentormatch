@@ -44,6 +44,13 @@ export function Guide({ onClose }: { onClose: () => void }) {
           <li>Send with the Outlook package.</li>
         </ol>
 
+        <h3>Certificates for mentors</h3>
+        <ol>
+          <li>Choose <b>Certificates</b>, drop the newest result Excel.</li>
+          <li>Check the ticked mentors, type the signer's name, choose the signature (PNG), look at the preview.</li>
+          <li>Send with the Outlook package – every mail has its PDF attached.</li>
+        </ol>
+
         <h3>Many mails at once – Outlook package</h3>
         <ol>
           <li>Download the <b>Outlook package</b>, unzip it (right-click → Extract all).</li>

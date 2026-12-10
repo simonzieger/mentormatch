@@ -49,6 +49,7 @@ The app has three modes:
 | **Main round** | the export (new form: one file; old forms: two files) | pairs, all mails, result Excel |
 | **Late round** | the export + newest result Excel | new pairs, mails for changes only, result Excel |
 | **Broadcast mail** | newest result Excel | personal mails to a chosen group |
+| **Certificates** | newest result Excel | one PDF certificate per mentor, attached to a mail |
 
 ---
 
@@ -264,7 +265,13 @@ All templates also have program, programEmail, semester, signature. The program 
 | Word mail merge | broadcasts if scripts are blocked | recipient list as Excel; text written in Word |
 | BCC groups of 50 | quick, non-personal broadcasts | — |
 
-### 8.3 Outlook package – how it works
+### 8.3 Certificates
+
+`src/io/certificate.ts` builds one A4 PDF per mentor with pdf-lib: letterhead, “To whom it may concern”, place and date, title, a short generic text (program, subject area, semester, number of mentees), the signature image, the signer and a footer. All texts are templates with placeholders and can be edited in the app. The standard PDF font is used, so the file stays small; letters outside Windows-1252 lose their accent (`Yılmaz` → `Yilmaz`). The signature is a PNG chosen by the user; it is stored in the browser only on request.
+
+Delivery: the Outlook package and the `.eml` drafts carry the PDF as an attachment (`attachments/…` in the ZIP, `Attachments.Add` in the script; `multipart/mixed` in the .eml). A ZIP with only the PDFs is also offered.
+
+### 8.4 Outlook package – how it works
 
 The ZIP contains `mails.json`, `outlook-import.ps1` and `START - Put mails into Outlook.cmd`. The `.cmd` starts Windows PowerShell with `-ExecutionPolicy Bypass` for this one script. The script uses Outlook's COM interface:
 
@@ -339,6 +346,7 @@ src/
     email.ts       templates, mailto, .eml
     outlook.ts     Outlook package (PowerShell)
     broadcast.ts   broadcast recipients and mails
+    certificate.ts certificates for mentors (PDF) and their mails
     manual.ts      manual changes from the mentor's side (swap, take over, add)
     openReasons.ts why a person is without a partner
     attention.ts   which pairs need a look

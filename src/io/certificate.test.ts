@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import { strFromU8, unzipSync } from "fflate";
+import { PDFDocument } from "pdf-lib";
+import {
+  DEFAULT_CERTIFICATE_SETTINGS as S,
+  certificateDraft,
+  certificatePdf,
+  certificateTexts,
+  menteesText,
+  toWinAnsi,
+} from "./certificate";
+import { DEFAULT_MAIL_SETTINGS, toEml } from "./email";
+import { outlookPackage } from "./outlook";
+import type { Recipient } from "./broadcast";
+
+const input = {
+  firstName: "Zeynep", lastName: "Yılmaz", field: "mathematics" as const, menteeCount: 2,
+  program: "Buddy Program", programEmail: "buddy@example.org", semester: "winter semester 2026/27", date: new Date(2026, 11, 10),
+};
+// A 1×1 transparent PNG.
+const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+
+describe("certificate", () => {
+  it("fills the generic text", () => {
+    const t = certificateTexts(input, S);
+    expect(t.title).toBe("Mentor Certificate for Zeynep Yılmaz");
+    expect(t.paragraphs).toHaveLength(4);
+    expect(t.paragraphs[0]).toContain("in the Buddy Program at the Technical University of Munich");
+    expect(t.paragraphs[0]).toContain("subject area of Mathematics during the winter semester 2026/27");
+    expect(t.paragraphs[1]).toContain("Buddy Program helps international students");
+    expect(t.paragraphs[2]).toContain("supported two international students");
+    expect(t.dateLine).toBe("Garching, December 10, 2026");
+    expect(t.footer[1]).toContain("buddy@example.org");
+    expect(menteesText(1)).toBe("an international student");
+    expect(menteesText(5)).toBe("5 international students");
+  });
+
+  it("writes only characters the PDF font can show", () => {
+    expect(toWinAnsi("Yılmaz Şahin Łukasz Müller café €")).toBe("Yilmaz Sahin Lukasz Müller café €");
+    expect(toWinAnsi("王")).toBe("?");
+  });
+
+  it("builds a one-page A4 PDF, with and without a signature", async () => {
+    for (const sig of [null, PNG]) {
+      const bytes = await certificatePdf(input, { ...S, signerName: "A. Coordinator" }, sig);
+      const doc = await PDFDocument.load(bytes);
+      expect(doc.getPageCount()).toBe(1);
+      expect(Math.round(doc.getPage(0).getWidth())).toBe(595);
+      expect(doc.getTitle()).toBe("Mentor Certificate for Zeynep Yilmaz");
+    }
+  });
+
+  it("attaches the PDF to the mail, in .eml and in the Outlook package", async () => {
+    const r: Recipient = { email: "z@example.org", role: "mentor", firstName: "Zeynep", lastName: "Yılmaz", field: "mathematics", status: "matched", partnerNames: "A, B", partnerCount: 2, firstRound: 0 };
+    const pdf = await certificatePdf(input, S, null);
+    const d = certificateDraft(r, DEFAULT_MAIL_SETTINGS, pdf);
+    expect(d.attachments?.[0].name).toBe("Mentor certificate - Zeynep Yılmaz.pdf");
+    expect(d.subject).toContain("mentor certificate");
+    const eml = toEml(d);
+    expect(eml).toContain("Content-Type: multipart/mixed");
+    expect(eml).toContain("Content-Type: application/pdf");
+    expect(eml).toContain(btoa(String.fromCharCode(...pdf.subarray(0, 30))).slice(0, 20));
+
+    const zip = unzipSync(outlookPackage([d], "Test"));
+    const mails = JSON.parse(strFromU8(zip["mails.json"]));
+    const path = mails.mails[0].attachments[0];
+    expect(path).toBe("attachments/001/Mentor certificate - Zeynep Yılmaz.pdf");
+    expect(zip[path].length).toBe(pdf.length);
+    expect(strFromU8(zip["outlook-import.ps1"])).toContain("Attachments.Add");
+  });
+});

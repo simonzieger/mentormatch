@@ -5,7 +5,7 @@ import { FIELD_NAME, fieldName, fmtDate, fmtDateTime } from "../io/format";
 import { hasLanguageIds, hobbyIdShare, monthHistogram, type ImportResult, type Sheet } from "../io/importer";
 import { roundLabel, type EmailChange, type MatchState, type RoundContext } from "../io/rounds";
 import type { RoundMode } from "./App";
-import { cls, isoDate, loadJson } from "./util";
+import { cls, isMemoryOnly, isoDate, loadJson } from "./util";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ROLE_NAME: Record<Role, string> = { mentor: "Mentors", mentee: "Mentees" };
@@ -51,7 +51,7 @@ export function ImportStep(p: Props) {
   const [drag, setDrag] = useState(false);
   const missingText = !p.roundMode
     ? "Drop the files above – or first choose what you want to do."
-    : p.roundMode === "broadcast"
+    : isMemoryOnly(p.roundMode)
       ? "The newest result Excel is missing."
       : p.roundMode === "late" && !p.memory
         ? "The newest result Excel is missing."
@@ -85,14 +85,14 @@ export function ImportStep(p: Props) {
         />
         <div class="drop-icon">⤓</div>
         <strong>
-          {p.roundMode === "broadcast"
+          {isMemoryOnly(p.roundMode)
             ? "Drop the newest result Excel here"
             : p.roundMode === "late"
               ? "Drop the export and the newest result Excel here"
               : "Drop the BayernCollab export here"}
         </strong>
         <span>
-          {p.roundMode === "broadcast"
+          {isMemoryOnly(p.roundMode)
             ? "MentorMatch_date_time_….xlsx"
             : `The registration form (or the two old mentor and mentee exports)${p.roundMode === "late" ? " + MentorMatch_….xlsx" : ""}`}{" "}
           · or click to choose files
@@ -103,7 +103,7 @@ export function ImportStep(p: Props) {
           <button class="link" onClick={p.onDemo} title="Use it with the result Excel of a demo main round">
             Practice: demo exports with late registrations
           </button>
-        ) : p.roundMode !== "broadcast" ? (
+        ) : !isMemoryOnly(p.roundMode) ? (
           <button class="link" onClick={p.onDemo}>Try it with demo data</button>
         ) : (
           <span />
@@ -133,7 +133,7 @@ export function ImportStep(p: Props) {
 
       <div class="actions">
         <button class="primary" disabled={!p.ready} onClick={p.onNext}>
-          {p.roundMode === "broadcast" ? "Continue to broadcast mail →" : "Continue to matching →"}
+          {p.roundMode === "broadcast" ? "Continue to broadcast mail →" : p.roundMode === "certificates" ? "Continue to certificates →" : "Continue to matching →"}
         </button>
         {!p.ready && <span class="muted">{missingText}</span>}
       </div>
@@ -316,6 +316,13 @@ function RoundCard(p: Props) {
             <span class="muted small">E.g. an invitation to a get-together, also to people without a match. Needs only the newest result Excel.</span>
           </span>
         </label>
+        <label class={cls("option", p.roundMode === "certificates" && "on")}>
+          <input type="radio" name="round" checked={p.roundMode === "certificates"} onChange={() => p.onRoundMode("certificates")} />
+          <span>
+            <b>Certificates</b>
+            <span class="muted small">A PDF certificate of participation for each mentor, sent by mail. Needs only the newest result Excel.</span>
+          </span>
+        </label>
       </div>
       {p.autoMain && !(saved && Date.now() - new Date(saved.date).getTime() < 150 * 86400000) && (
         <div class="alert soft">
@@ -330,13 +337,13 @@ function RoundCard(p: Props) {
           For new registrations or withdrawals, choose <b>Late round</b>.
         </div>
       )}
-      {(p.roundMode === "late" || p.roundMode === "broadcast") && !st && (
+      {(p.roundMode === "late" || isMemoryOnly(p.roundMode)) && !st && (
         <div class="alert soft">
           Drop the newest result Excel (<code>MentorMatch_date_time_….xlsx</code>) below{p.roundMode === "late" && ", together with the export"}.
           The newest file has the latest date and time in its name.
         </div>
       )}
-      {(p.roundMode === "late" || p.roundMode === "broadcast") && st && last && (
+      {(p.roundMode === "late" || isMemoryOnly(p.roundMode)) && st && last && (
         <div class="memory">
           <div>
             <b>Memory loaded:</b> {p.memory!.fileName}{" "}
