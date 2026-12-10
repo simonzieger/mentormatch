@@ -309,7 +309,7 @@ Storage is per browser and per computer. A colleague on another PC starts with t
 
 ## 11. Known limits
 
-- The Outlook package is built for classic Outlook on Windows; it could not be tested against Outlook in development. Test it once with 2–3 mails to your own address.
+- The Outlook package works only with classic Outlook on Windows (not with the new Outlook or on a Mac). If IT policy blocks scripts on a PC, use the other ways to send.
 - The stale-file warning works only in the browser that saved the newer file.
 - Language and hobby IDs from BayernCollab cannot be turned into names; fix the forms (see [form recommendations](FORM-RECOMMENDATIONS.md)).
 - Withdrawals and pair changes must be marked in the app; the app does not read replies or bounces.

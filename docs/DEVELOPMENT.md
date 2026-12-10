@@ -85,7 +85,7 @@ After the planned rework of the BayernCollab forms (see [form recommendations](F
 - `npm test` must pass before every commit. The tests cover normalization, scoring, the solver, rule order, all round scenarios, the memory format (including the old German one), mails, broadcast and the Outlook package.
 - New logic gets a test next to its module (`*.test.ts`).
 - The UI has no automated tests. Check changes by hand with the demo data, in Chrome or Edge and in Safari.
-- The Outlook package (`io/outlook.ts`) can only be tested on Windows with classic Outlook. Use the app's **test mode**, so all mails go to your own address.
+- The Outlook package (`io/outlook.ts`) can only be tested on Windows with classic Outlook (tested successfully in December 2026). After a change to it, test again with the app's **test mode**, so all mails go to your own address.
 
 ---
 
@@ -110,6 +110,5 @@ Versions: patch (`1.0.1`) for fixes, minor (`1.1.0`) for new features, major (`2
 
 ## 8. Open points
 
-- The Outlook package has not been tested against a real classic Outlook yet.
 - The BayernCollab forms are going to be reworked; adapt the column aliases with 2–3 test registrations from the new forms.
 - Possible later: hosting the app on GitHub Pages (it would still run fully in the browser).
