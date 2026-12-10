@@ -1,5 +1,5 @@
 // With the .ts ending, so that the Node scripts (npm run sample) can load this file directly.
-import { FORM_FIELDS, FORM_HOBBIES } from "./formSpec.ts";
+import { FORM_FIELDS, FORM_HOBBIES, FORM_PROGRAM_FIELD } from "./formSpec.ts";
 /**
  * Fake demo data in the shape of the Confluence export.
  * All people are invented; emails use the reserved example.org domain.
@@ -205,10 +205,11 @@ const formLabel = (name: string, id: string) => formOptions(name).find(([i]) => 
 /** Column labels of the new BayernCollab form (src/io/formSpec.ts), as in its export. */
 export const FORM_HEADERS = ["Created", ...FORM_FIELDS.map((f) => f.label)];
 export const FORM_ROLE = { mentor: formLabel("role", "mentor"), mentee: formLabel("role", "mentee") };
-export const FORM_SUBJECT: Record<FieldKey, string> = {
-  informatics: formLabel("subjectArea", "informatics"),
-  mathematics: formLabel("subjectArea", "mathematics"),
-  ece: formLabel("subjectArea", "ece"),
+/** "Other program" option of each field, for a demo program that is not in the list of the form. */
+const OTHER_PROGRAM: Record<FieldKey, string> = {
+  informatics: "Other program at TUM CIT Informatics",
+  mathematics: "Other program at TUM CIT Mathematics",
+  ece: "Other program at TUM CIT Electrical and Computer Engineering",
 };
 export const FORM_SAME_GENDER = { yes: formLabel("wantsSameGender", "yes"), no: formLabel("wantsSameGender", "no") };
 /** Hobby of the old demo -> hobby of the new form (same first word). */
@@ -221,27 +222,30 @@ const formHobby = (h: unknown) => {
 export function makeFormSample(opts: { late?: boolean } = {}): unknown[][] {
   const s = makeSample(opts);
   const semesterOf = (d: unknown) => ((d as Date).getMonth() >= 2 ? "Winter semester 2026/27" : "Summer semester 2026");
-  const subjectOf = (v: unknown): string => {
-    const t = String(v).toLowerCase();
-    return t.includes("electrical") ? FORM_SUBJECT.ece : t.includes("math") ? FORM_SUBJECT.mathematics : FORM_SUBJECT.informatics;
+  // The form has no subject area question: a program of the list, or "Other program" of the subject area.
+  const programOf = (program: unknown, subject: unknown): string => {
+    const t = String(subject).toLowerCase();
+    const field: FieldKey = t.includes("electrical") ? "ece" : t.includes("math") ? "mathematics" : "informatics";
+    return FORM_PROGRAM_FIELD.get(String(program).toLowerCase()) === field ? String(program) : OTHER_PROGRAM[field];
   };
-  const yearOf = (v: unknown) => (v instanceof Date ? v.getFullYear() : Number(String(v).slice(-4)));
   const genderOf = (v: unknown) => (String(v).startsWith("inter") ? "inter / diverse" : v);
   // One row as {field name: value}, then in the column order of the form.
   const row = (created: unknown, values: Record<string, unknown>) => [created, ...FORM_FIELDS.map((f) => values[f.name] ?? "")];
   const rows: unknown[][] = [];
-  for (const r of s.mentors.slice(1)) {
+  for (const [i, r] of s.mentors.slice(1).entries()) {
     rows.push(row(r[0], {
-      role: FORM_ROLE.mentor, semester: semesterOf(r[0]), firstName: r[1], lastName: r[2], gender: genderOf(r[3]), birthYear: yearOf(r[4]),
-      email: r[5], nationality: r[6], studyProgram: r[7], subjectArea: subjectOf(r[8]),
+      // Some mentors also wish for a partner of the same gender (asked since the one-page form).
+      wantsSameGender: i % 7 === 3 ? FORM_SAME_GENDER.yes : FORM_SAME_GENDER.no,
+      role: FORM_ROLE.mentor, semester: semesterOf(r[0]), firstName: r[1], lastName: r[2], gender: genderOf(r[3]),
+      email: r[5], nationality: r[6], studyProgram: programOf(r[7], r[8]),
       language1: r[10], language2: r[11], language3: r[12], hobby1: formHobby(r[14]), hobby2: formHobby(r[15]), hobby3: formHobby(r[16]),
       germanSkills: r[9], capacity: r[17], availableFrom: r[18], preferredCountry: r[13], comments: r[19], commitment: "true", consent: "true",
     }));
   }
   for (const r of s.mentees.slice(1)) {
     rows.push(row(r[0], {
-      role: FORM_ROLE.mentee, semester: semesterOf(r[0]), firstName: r[1], lastName: r[2], gender: genderOf(r[3]), birthYear: yearOf(r[4]),
-      email: r[5], nationality: r[6], studyProgram: r[9], subjectArea: subjectOf(r[10]),
+      role: FORM_ROLE.mentee, semester: semesterOf(r[0]), firstName: r[1], lastName: r[2], gender: genderOf(r[3]),
+      email: r[5], nationality: r[6], studyProgram: programOf(r[9], r[10]),
       language1: r[11], language2: r[12], language3: r[13], hobby1: formHobby(r[15]), hobby2: formHobby(r[16]), hobby3: formHobby(r[17]),
       homeCountry: r[7], homeUniversity: r[8], arrivalDate: r[18], wantsGermanSpeaker: r[14],
       wantsSameGender: String(r[19]).startsWith("yes") ? FORM_SAME_GENDER.yes : FORM_SAME_GENDER.no, comments: r[20], commitment: "true", consent: "true",

@@ -29,7 +29,8 @@ export function scorePair(mentor: Mentor, mentee: Mentee, config: MatchConfig): 
   const fit = fieldsCompatible(mentor.field, mentee.field, config);
   if (fit === "no") return blocked("field");
   const genderKnown = mentor.gender !== "unknown" && mentee.gender !== "unknown";
-  const genderMissed = mentee.wantsSameGender && genderKnown && mentor.gender !== mentee.gender;
+  // The wish of either side counts (the mentee's or the mentor's).
+  const genderMissed = !!(mentee.wantsSameGender || mentor.wantsSameGender) && genderKnown && mentor.gender !== mentee.gender;
   if (genderMissed && config.sameGenderHard) return blocked("gender");
 
   // ---- field (handled as a priority rule in match.ts, not as points)

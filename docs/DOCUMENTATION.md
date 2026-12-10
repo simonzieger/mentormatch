@@ -93,7 +93,7 @@ Repairs for known export problems:
 
 Columns are found by name: form labels (`Family Name *`), export names (`Family name (last name, surname)`) and field names (`familyname`). If a required column is not found, the user chooses it once; the choice is remembered in the browser.
 
-Required: first name, last name, email, subject area (or a study program from which the field can be derived).
+Required: first name, last name, email, subject area or study program. The new form has no subject area: each program of its list belongs to one field (`FORM_PROGRAM_FIELD` in `src/io/formSpec.ts`).
 
 ### 4.3 Normalization
 
@@ -146,7 +146,7 @@ Each pair gets points. The weights can be changed in the app (*Rules & weights �
 | Similar interests | +3 | different hobbies from the same area (outdoors, sports, culture, creative, games, social/travel) |
 | Shared language | +8 | per shared language except English, weighted by priority |
 | German-speaking wish | ±15 | mentee wants a German-speaking mentor: bonus if met, penalty if not |
-| Same-gender wish | −30 | if the mentee wants it and it is not met |
+| Same-gender wish | −30 | if the mentee or the mentor wants it and it is not met |
 | Preferred country | +10 | mentor's preferred country = mentee's nationality or home-university country |
 | Same study program | +6 | otherwise: same level (BSc/MSc) +4 |
 | Late availability | up to −10 | mentor available after the mentee arrives; full penalty from 30 days |

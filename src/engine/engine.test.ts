@@ -346,3 +346,37 @@ describe("languages from a dropdown", () => {
     expect(normalizeLanguages(["Spanish", "Other", "Persian"])).toEqual(["Spanish", "Persian"]);
   });
 });
+
+describe("same-gender wish of mentors", () => {
+  it("counts like the wish of a mentee", async () => {
+    const { scorePair } = await import("./scoring");
+    const { resolveConfig } = await import("./match");
+    const mentor = {
+      role: "mentor" as const, id: "m", email: "m", firstName: "M", lastName: "", gender: "female" as const, birthDate: null, nationality: "",
+      field: "informatics" as const, studyProgram: "", level: "msc" as const, languages: [], hobbies: [], comments: "", registeredAt: null,
+      germanSkills: true, capacity: 1, preferredCountry: "", availableFrom: null, wantsSameGender: true,
+    };
+    const mentee = {
+      role: "mentee" as const, id: "e", email: "e", firstName: "E", lastName: "", gender: "male" as const, birthDate: null, nationality: "",
+      field: "informatics" as const, studyProgram: "", level: "msc" as const, languages: [], hobbies: [], comments: "", registeredAt: null,
+      homeCountry: "", homeUniversity: "", wantsGermanSpeaker: false, wantsSameGender: false, arrivalDate: null,
+    };
+    const soft = scorePair(mentor, mentee, resolveConfig());
+    expect(soft.compatible).toBe(true);
+    expect(soft.reasons.some((r) => r.code === "genderWishMissed")).toBe(true);
+    expect(scorePair(mentor, mentee, resolveConfig({ sameGenderHard: true })).compatible).toBe(false);
+    expect(scorePair({ ...mentor, wantsSameGender: false }, mentee, resolveConfig()).reasons.some((r) => r.code === "genderWishMissed")).toBe(false);
+  });
+});
+
+describe("field from the study program", () => {
+  it("knows every program of the new form", async () => {
+    const { FORM_STUDY_PROGRAMS, FORM_PROGRAM_FIELD, optionId } = await import("../io/formSpec");
+    for (const p of FORM_STUDY_PROGRAMS) {
+      expect(FORM_PROGRAM_FIELD.get(p.toLowerCase())).toBeTruthy();
+      expect(FORM_PROGRAM_FIELD.get(optionId(p))).toBeTruthy();
+    }
+    expect(FORM_PROGRAM_FIELD.get("msc computational science and engineering")).toBe("informatics");
+    expect(FORM_PROGRAM_FIELD.get("msc microelectronics and chip design")).toBe("ece");
+  });
+});

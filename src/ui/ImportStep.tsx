@@ -153,6 +153,8 @@ function FileCard({ role, sheet, result, ...p }: Props & { role: Role; sheet?: S
   }
   const cols = columnsFor(role);
   const missing = cols.filter((c) => c.required && !(c.key in sheet.mapping));
+  // The field comes from the subject area or, in the new form, from the study program: one of them is needed.
+  if (!("subjectArea" in sheet.mapping) && !("studyProgram" in sheet.mapping)) missing.push(cols.find((c) => c.key === "studyProgram")!);
   const byField = new Map<string, number>();
   for (const person of result?.people ?? []) byField.set(fieldName(person.field), (byField.get(fieldName(person.field)) ?? 0) + 1);
 

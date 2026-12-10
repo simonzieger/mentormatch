@@ -245,7 +245,10 @@ describe("new form: one export for both roles", () => {
     const m = mentees.people[0];
     expect(m.field).not.toBeNull();
     expect(["bsc", "msc", "exchange"]).toContain(m.level);
-    expect(m.birthDate?.getMonth()).toBe(0); // year of birth -> 1 January
+    expect(m.birthDate).toBeNull(); // the new form does not ask for it
+    expect(mentors.people.some((p) => p.wantsSameGender)).toBe(true); // mentors can wish it too
+    // No subject area question: the field comes from the study program.
+    expect(mentees.people.every((p) => p.field !== null)).toBe(true);
     expect(mentors.people.every((p) => p.capacity >= 1 && p.capacity <= 3)).toBe(true);
     expect(mentees.people.some((p) => p.wantsSameGender)).toBe(true);
     expect(mentees.people.some((p) => !p.wantsSameGender)).toBe(true);

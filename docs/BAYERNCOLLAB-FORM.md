@@ -15,11 +15,14 @@ The app still reads the two old exports, so nothing breaks during the change.
 | | Old pages | New page |
 |---|---|---|
 | Role | two pages | first question *I register as* (Mentor / Mentee); the questions of the other role are hidden |
-| Semester | only in the text | a field *Semester* – the app filters by it, no more guessing by date |
+| Semester | only in the text | set automatically for each entry (not shown in the form) – the app filters by it, no more guessing by date |
 | Hobbies | mentors: data page, mentees: fixed list | one fixed list for both (the old mentee list) |
 | Languages | data page (exported as IDs) | one fixed list for both |
-| Birth date | full date | year of birth (enough for the age rule, less personal data) |
+| Birth date | full date | not asked (less personal data; the age rule of the app then has no effect) |
+| Subject area | own question | taken from the study program, no extra question. Programs missing in the list: *Other program at TUM CIT* + subject area |
 | Level (Bachelor/Master/Exchange) | – | taken from the study program, no extra question |
+| Same-gender wish | mentees only | mentors and mentees (*Gender match*); the wish of either side counts |
+| Confirmation mail | short thank-you | thank-you with name, email and study program to check, next steps, contact addresses |
 | Countries | data page | the same data page as before |
 | Certificate | link to a request form | mentors get it by email after the semester (MentorMatch makes it) |
 | Timestamp, anonymous input, secure storage, own records only, form admins | as on the mentor page | the same |
@@ -39,7 +42,7 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 
 ## Every semester
 
-1. **Semester:** edit the page, click the definition of `semester`, change its only option to e.g. `summer-2027=Summer semester 2027`. Old entries stay – MentorMatch filters by semester.
+1. **Semester:** edit the page, find the rule *Create ConfiForms Entry* below the text “timestamp and semester” and change the end of its title from `semester=winter-2026-27` to e.g. `semester=summer-2027`. Old entries stay – MentorMatch filters by semester.
 2. **Text:** update `[SEMESTER]` and the deadline.
 3. **Open and close:** the form macro has a *locked* option (as on the old pages). Unlock it for the registration period.
 
@@ -52,15 +55,13 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 | Field name | Label | Type | For | Required |
 |---|---|---|---|---|
 | `role` | I register as | select: Mentor · Mentee | both | yes |
-| `semester` | Semester | select, one option | both | yes |
+| `semester` | Semester | text, set automatically, hidden | both | – |
 | `firstName` | First name(s) | text | both | yes |
 | `lastName` | Family name (last name, surname) | text | both | yes |
 | `gender` | Gender | select: female · male · inter / diverse | both | yes |
-| `birthYear` | Year of birth | text, 4 digits | both | yes |
 | `email` | Email | text, checked | both | yes |
 | `nationality` | Nationality | country list (data page) | both | yes |
-| `studyProgram` | TUM study program | searchable select (old list incl. exchange) | both | yes |
-| `subjectArea` | Subject area affiliation | select: Informatics · Mathematics · ECE | both | yes |
+| `studyProgram` | TUM study program | searchable select (old list incl. exchange and *Other program*) – decides the subject area | both | yes |
 | `language1–3` | Language 1–3 | select (fixed list) | both | no |
 | `hobby1–3` | Hobby 1–3 | select (old mentee list) | both | hobby 1 |
 | `germanSkills` | German skills | yes / no | mentor | – |
@@ -71,7 +72,7 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 | `homeUniversity` | Home university | text | mentee | – |
 | `arrivalDate` | Arrival date | date | mentee | – |
 | `wantsGermanSpeaker` | German speaking mentor preference | yes / no | mentee | – |
-| `wantsSameGender` | Gender match | yes / no (old texts) | mentee | – |
+| `wantsSameGender` | Gender match | yes / no | both | no |
 | `comments` | Additional information | text area | both | no |
 | `commitment` | Commitment | checkbox | both | yes |
 | `consent` | Confirmation | checkbox (privacy text as before) | both | yes |
@@ -81,8 +82,8 @@ Role fields are not required in ConfiForms (a hidden required field could block 
 ### Rules
 
 - **Show by role:** two *Field Definition Rules* – condition `role:mentor` shows the mentor fields, `role:mentee` the mentee fields. ConfiForms adds the reverse rule (hide) itself, so before a role is chosen, both blocks are hidden.
-- **Timestamp:** as on the old mentor page – set when the entry is created, hidden in the form.
-- **Confirmation mail** after each registration, with the text of the old pages (“Thank you for your registration as a mentor/mentee …”).
+- **Timestamp and semester:** as the timestamp on the old mentor page – set when the entry is created, hidden in the form.
+- **Confirmation mail** after each registration: the thank-you of the old pages, name, email and study program to check, what happens next, how to withdraw, the contact addresses.
 
 ---
 
@@ -90,4 +91,4 @@ Role fields are not required in ConfiForms (a hidden required field could block 
 
 The page is generated: change [`src/io/formSpec.ts`](../src/io/formSpec.ts) (fields, options) or [`scripts/make-form-page.mjs`](../scripts/make-form-page.mjs) (texts, layout) and run `npm run form-page`. The demo export and the tests use the same field list.
 
-MentorMatch splits the export by `role`, uses only registrations of the chosen semester (default: the newest; late rounds use the semester of the main round), takes the semester for the mail texts, and derives the level from the study program.
+MentorMatch splits the export by `role`, uses only registrations of the chosen semester (default: the newest; late rounds use the semester of the main round), takes the semester for the mail texts, and derives the subject area and the level from the study program (`FORM_PROGRAM_FIELD`). A new program in the list needs its field there.

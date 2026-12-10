@@ -237,7 +237,7 @@ function ghost(p: StatePerson): Mentor | Mentee {
     comments: "This person is missing in the current BayernCollab export. The pair stays as it is.", registeredAt: null,
   };
   return p.role === "mentor"
-    ? { ...base, role: "mentor", germanSkills: false, capacity: 1, preferredCountry: "", availableFrom: null }
+    ? { ...base, role: "mentor", germanSkills: false, capacity: 1, preferredCountry: "", availableFrom: null, wantsSameGender: false }
     : { ...base, role: "mentee", homeCountry: "", homeUniversity: "", wantsGermanSpeaker: false, wantsSameGender: false, arrivalDate: null };
 }
 

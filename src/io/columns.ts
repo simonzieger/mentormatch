@@ -28,7 +28,7 @@ export const COLUMNS: ColumnDef[] = [
   { key: "level", label: "Level (Bachelor/Master/Exchange)", aliases: ["level", "study level", "degree"], roles: both },
   { key: "nationality", label: "Nationality", aliases: ["nationality", "nationalitat", "citizenship"], roles: both },
   { key: "studyProgram", label: "Study program", aliases: ["tum study program", "study program", "studyprogram", "studiengang", "student status at tum", "student status", "program"], roles: both },
-  { key: "subjectArea", label: "Subject area", aliases: ["subject area affiliation", "subject area", "subjectarea", "affiliation", "fachrichtung", "field of study", "student status at tum"], roles: both, required: true },
+  { key: "subjectArea", label: "Subject area", aliases: ["subject area affiliation", "subject area", "subjectarea", "affiliation", "fachrichtung", "field of study", "student status at tum"], roles: both }, // the new form derives it from the study program
   { key: "language1", label: "Language 1", aliases: ["language 1", "language1", "lang1", "sprache 1"], roles: both },
   { key: "language2", label: "Language 2", aliases: ["language 2", "language2", "lang2", "sprache 2"], roles: both },
   { key: "language3", label: "Language 3", aliases: ["language 3", "language3", "lang3", "sprache 3"], roles: both },
@@ -46,7 +46,7 @@ export const COLUMNS: ColumnDef[] = [
   { key: "homeCountry", label: "Country of home university", aliases: ["country of home university", "home country", "homecountry", "country"], roles: ["mentee"] },
   { key: "homeUniversity", label: "Home university", aliases: ["home university", "homeuniversity", "home uni"], roles: ["mentee"] },
   { key: "wantsGermanSpeaker", label: "Wish: German-speaking mentor", aliases: ["would you prefer a german-speaking mentor", "german speaking mentor preference", "german-speaking mentor", "german speaking mentor", "wants german speaker", "germanspeaking", "prefer german"], roles: ["mentee"] },
-  { key: "wantsSameGender", label: "Wish: same gender", aliases: ["would you prefer a mentor of your gender", "mentor of your gender", "gender match", "same gender", "samegender", "wants same gender", "gender preference"], roles: ["mentee"] },
+  { key: "wantsSameGender", label: "Wish: same gender", aliases: ["would you prefer a mentor of your gender", "mentor of your gender", "match of your gender", "gender match", "same gender", "samegender", "wants same gender", "gender preference"], roles: both },
   { key: "arrivalDate", label: "Arrival date", aliases: ["arrival date", "arrivaldate", "arrival", "ankunft", "availability"], roles: ["mentee"] },
 ];
 

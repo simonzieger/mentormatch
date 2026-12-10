@@ -397,7 +397,7 @@ function PersonCell({ person, extra, warn, round }: { person: Mentor | Mentee; e
         {person.comments && (
           <span class="comment" title={person.comments}>💬</span>
         )}
-        {person.role === "mentee" && person.wantsSameGender && <span class="tag" title="Wants a mentor of the same gender">♀♂</span>}
+        {person.wantsSameGender && <span class="tag" title={`Wants a ${person.role === "mentee" ? "mentor" : "mentee"} of the same gender`}>♀♂</span>}
         {person.role === "mentee" && person.wantsGermanSpeaker && <span class="tag" title="Wants a German-speaking mentor">DE</span>}
         {(round ?? 0) > 0 && <span class="tag late" title="Registered after the main round">{roundLabel(round!)}</span>}
       </div>

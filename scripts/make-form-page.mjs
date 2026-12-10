@@ -2,7 +2,7 @@
 // ready for the source editor of BayernCollab. Built like the old pages (mentors2018, mentees2018);
 // fields come from src/io/formSpec.ts. Run: npm run form-page
 import { writeFileSync } from "node:fs";
-import { FORM_FIELDS, ROLE_FIELDS } from "../src/io/formSpec.ts";
+import { FORM_FIELDS, FORM_SEMESTER, ROLE_FIELDS } from "../src/io/formSpec.ts";
 
 const FORM_NAME = "citmentoring";
 const ADMINS = "TUINSBSGV-0CTADMIN, TUINSBSGV-0ALLEINTL";
@@ -87,15 +87,15 @@ const privacy = `<p><strong>DECLARATION OF CONSENT<br /></strong>With your permi
 
 // ---------------------------------------------------------------- form layout
 
-const layout = `${field("timestamp")}
+const layout = `${field("timestamp")}${field("semester")}
 <p><strong>Your role</strong></p>
-${rows(["role", "semester"])}
+${rows(["role"])}
 <hr />
 <p><strong>Personal information</strong></p>
-${rows(["firstName", "lastName", "gender", "birthYear", "email", "nationality"])}
+${rows(["firstName", "lastName", "gender", "email", "nationality"])}
 <hr />
 <p><strong>Academic details</strong></p>
-${rows(["studyProgram", "subjectArea"])}
+${rows(["studyProgram"])}
 <hr />
 <p><strong>Language skills</strong></p>
 <p>We expect all applicants to have a sufficient knowledge of English and do not consider English skills for matching. Please indicate up to 3 languages, <strong>in descending order of priority</strong>, that you would like to speak with your match. You may skip one or more of these fields.</p>
@@ -108,6 +108,7 @@ ${rows(["hobby1", "hobby2", "hobby3"])}
 <p><strong>Availability and wishes</strong></p>
 ${roleBlock(ROLE_FIELDS("mentor"))}
 ${roleBlock(ROLE_FIELDS("mentee"))}
+${rows(["wantsSameGender"])}
 <hr />
 <p><strong>Additional comments</strong></p>
 ${rows(["comments"])}
@@ -136,9 +137,9 @@ ${FORM_FIELDS.map(definition).join("\n")}
 <p>----- rules: show the questions of the chosen role -----</p>
 ${showFor("mentor")}
 ${showFor("mentee")}
-<p>----- timestamp rules -----</p>
-${macro("confiform-ifttt", [param("extras4", "true"), param("action", "Create ConfiForms Entry"), param("event", "onCreated"), param("title", "entryId=[entry.id]&timestamp.timestamp=[now]")], "<p><br /></p>")}
-<p>${macro("confiform-field-definition-rules", [param("fieldName", "timestamp"), param("action", "Hide field")])}</p>
+<p>----- timestamp and semester: set for each new entry, not shown in the form. Change the semester here every semester. -----</p>
+${macro("confiform-ifttt", [param("extras4", "true"), param("action", "Create ConfiForms Entry"), param("event", "onCreated"), param("title", `entryId=[entry.id]&timestamp.timestamp=[now]&semester=${FORM_SEMESTER}`)], "<p><br /></p>")}
+<p>${macro("confiform-field-definition-rules", [param("fieldName", "timestamp,semester"), param("action", "Hide field")])}</p>
 <p>----- confirmation email -----</p>
 ${macro("confiform-ifttt", [
   param("action", "Send Email"),
@@ -146,13 +147,19 @@ ${macro("confiform-ifttt", [
   param("event", "onCreated"),
   param("title", "CIT Mentoring Programs: Registration - [entry.firstName] [entry.lastName]"),
   param("who", "[entry.email]"),
-], `<p>Thank you for your registration as a [entry.role].</p>
-<p>Please note that we cannot always consider all of your preferences for the matching. Thank you for your understanding.</p>
-<p>We will get back to you proactively, as soon as the matching process is concluded.</p>
-<p><br /></p>
+], `<p>Dear [entry.firstName],</p>
+<p>thank you for your registration as a [entry.role.label] in the CIT Mentoring Programs. Please check your most important details:</p>
+<ul>
+<li>Name: [entry.firstName] [entry.lastName]</li>
+<li>Email: [entry.email]</li>
+<li>TUM study program: [entry.studyProgram.label]</li>
+</ul>
+<p>If something is wrong, please write to us – do not register a second time.</p>
+<p>After the registration deadline we match mentors and mentees and write to you with the result. Please note that we cannot always consider all of your preferences for the matching. Thank you for your understanding.</p>
+<p>If you can no longer take part (for example, because you postpone your study start), please let us know as soon as possible.</p>
 <p>Best regards,</p>
 <p>-----</p>
-<p>Team Mentoring Programs<br />TUM School of CIT<br />${mail(MINGA)}<br />${mail(MIX)}</p>`)}
+<p>Team Mentoring Programs<br />TUM School of CIT<br />${mail(MINGA)} (MINGA and Buddy)<br />${mail(MIX)} (MIX)</p>`)}
 <p><br /></p>`)}${macro("confiform-entry-register", [
   param("formName", FORM_NAME),
   param("registrationMessage", "Thanks! We've registered [entry.firstName] [entry.lastName] and sent a confirmation email to [entry.email]."),

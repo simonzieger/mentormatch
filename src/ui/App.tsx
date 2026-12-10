@@ -244,8 +244,8 @@ export function App() {
         if (!role) {
           // Neither form recognized: accept it only if it has the columns every registration has.
           const m = autoMap(sheet.headers, "mentor");
-          if (!("email" in m) || !("subjectArea" in m)) {
-            errors.push(`“${f.name}” does not look like a registration export (no email or subject area column).`);
+          if (!("email" in m) || !("subjectArea" in m || "studyProgram" in m)) {
+            errors.push(`“${f.name}” does not look like a registration export (no email or study program column).`);
             continue;
           }
           role = !next.mentor ? "mentor" : !next.mentee ? "mentee" : "mentor";

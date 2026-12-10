@@ -401,6 +401,7 @@ function PersonCard({ person, label, load, config, round }: { person: Mentor | M
     if (person.availableFrom) facts.push(["In Munich from", fmtDate(person.availableFrom)]);
     facts.push(["German", person.germanSkills ? "yes" : "no"]);
     if (person.preferredCountry) facts.push(["Preferred country", person.preferredCountry]);
+    if (person.wantsSameGender) facts.push(["Wishes", "mentee of the same gender"]);
   } else {
     facts.push(["From", [person.nationality, person.homeUniversity].filter(Boolean).join(" · ") || "–"]);
     if (person.arrivalDate) facts.push(["Arrives", fmtDate(person.arrivalDate)]);

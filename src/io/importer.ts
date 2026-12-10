@@ -2,7 +2,7 @@
  * Reads the Confluence/ConfiForms Excel export (xlsx, xls, csv, html table)
  * and turns rows into Mentor / Mentee objects.
  */
-import { FORM_HOBBIES, FORM_LANGUAGES, FORM_STUDY_PROGRAMS, optionId } from "./formSpec";
+import { FORM_HOBBIES, FORM_LANGUAGES, FORM_PROGRAM_FIELD, FORM_STUDY_PROGRAMS, optionId } from "./formSpec";
 import * as XLSX from "xlsx-js-style";
 import {
   clean,
@@ -236,8 +236,14 @@ export function toPeople<R extends Role>(
     }
     const studyProgram = clean(fromFormId(get("studyProgram")));
     const key = fieldKey(get("subjectArea"), studyProgram);
-    const field = normalizeField(get("subjectArea"), studyProgram) ?? (fieldValues[key] || null);
-    if (!normalizeField(get("subjectArea"), studyProgram)) {
+    // New form: no subject area question – the study program says it (FORM_PROGRAM_FIELD).
+    const subject = get("subjectArea");
+    const known =
+      (fold(subject)
+        ? normalizeField(subject, studyProgram)
+        : FORM_PROGRAM_FIELD.get(fold(studyProgram)) ?? normalizeField(subject, studyProgram)) ?? null;
+    const field = known ?? (fieldValues[key] || null);
+    if (!known) {
       const label = [clean(get("subjectArea")), studyProgram].filter(Boolean).join(" / ") || "(empty)";
       const u = unknown.get(key) ?? { key, label, count: 0 };
       u.count++;
@@ -270,14 +276,15 @@ export function toPeople<R extends Role>(
             capacity: normalizeCapacity(get("capacity")),
             preferredCountry: normalizeCountry(get("preferredCountry")),
             availableFrom: normalizeDate(get("availableFrom")),
+            wantsSameGender: normalizeYesNo(get("wantsSameGender")),
           }
         : {
             ...base,
             role: "mentee",
             homeCountry: normalizeCountry(get("homeCountry")),
+            wantsSameGender: normalizeYesNo(get("wantsSameGender")),
             homeUniversity: clean(get("homeUniversity")),
             wantsGermanSpeaker: normalizeYesNo(get("wantsGermanSpeaker")),
-            wantsSameGender: normalizeYesNo(get("wantsSameGender")),
             arrivalDate: normalizeDate(get("arrivalDate")),
           }
     ) as P;

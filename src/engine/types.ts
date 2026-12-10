@@ -27,6 +27,8 @@ interface PersonBase {
   hobbies: string[];
   comments: string;
   registeredAt: Date | null;
+  /** Wish for a partner of the same gender (mentees always had it; mentors since the one-page form). */
+  wantsSameGender?: boolean;
 }
 
 export interface Mentor extends PersonBase {

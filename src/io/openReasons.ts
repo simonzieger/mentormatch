@@ -41,10 +41,15 @@ export function menteeOpenReason(
   if (freeReleased.length) {
     return { text: `Released from ${list(freeReleased)} earlier; all other fitting mentors are full`, actionable: true };
   }
-  if (config.sameGenderHard && mentee.wantsSameGender) {
+  if (config.sameGenderHard) {
     const soft = resolveConfig({ ...config, sameGenderHard: false });
     const blockedByGender = mentors.filter((m) => free(m) && !scorePair(m, mentee, config).compatible && scorePair(m, mentee, soft).compatible);
-    if (blockedByGender.length) return { text: "Wants a mentor of the same gender; none is free", actionable: false };
+    if (blockedByGender.length) {
+      return {
+        text: mentee.wantsSameGender ? "Wants a mentor of the same gender; none is free" : "The free mentors want a mentee of their own gender",
+        actionable: false,
+      };
+    }
   }
   if (fitting.length) return { text: "All fitting mentors are full", actionable: false };
   return { text: "No mentor in a fitting field", actionable: false };
@@ -71,6 +76,16 @@ export function mentorOpenReason(
   }
   const openReleased = fitting.filter((m) => !matched.has(m.id) && forbidden.has(pairKey(mentor.id, m.id)));
   if (openReleased.length) return { text: `Released from ${list(openReleased)} earlier`, actionable: true };
+  if (config.sameGenderHard) {
+    const soft = resolveConfig({ ...config, sameGenderHard: false });
+    const blockedByGender = mentees.filter((m) => !matched.has(m.id) && !scorePair(mentor, m, config).compatible && scorePair(mentor, m, soft).compatible);
+    if (blockedByGender.length) {
+      return {
+        text: mentor.wantsSameGender ? "Wants a mentee of the same gender; none is open" : "The open mentees want a mentor of their own gender",
+        actionable: false,
+      };
+    }
+  }
   if (fitting.length) return { text: "All fitting mentees already have a mentor", actionable: false };
   return { text: "No mentee in a fitting field", actionable: false };
 }
