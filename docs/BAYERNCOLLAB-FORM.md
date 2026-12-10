@@ -81,7 +81,7 @@ Role fields are not required in ConfiForms (a hidden required field could block 
 
 ### Rules
 
-- **Show by role:** two *Field Definition Rules* – condition `role:mentor` shows the mentor fields, `role:mentee` the mentee fields. ConfiForms adds the reverse rule (hide) itself, so before a role is chosen, both blocks are hidden.
+- **Show by role:** five *Field Definition Rules*, all watching `role`. `role:mentor` shows the mentor fields and hides the mentee fields; `role:mentee` does the opposite; `role:[empty]` hides both blocks until a role is chosen. ConfiForms does not undo a *Show field* rule by itself, so each case has its own rule.
 - **Timestamp and semester:** as the timestamp on the old mentor page – set when the entry is created, hidden in the form.
 - **Confirmation mail** after each registration: the thank-you of the old pages, name, email and study program to check, what happens next, how to withdraw, the contact addresses.
 

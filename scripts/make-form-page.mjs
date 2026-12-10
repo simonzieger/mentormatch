@@ -47,13 +47,18 @@ const rows = (names) =>
 const roleBlock = (names) => names.map((n) => `<p>${field(n)}</p>`).join("");
 
 /** Show the fields of one role only when that role is chosen (the reverse rule is created by ConfiForms). */
-const showFor = (role) =>
+// ConfiForms does not undo a "Show field" rule by itself, so every case has its own rule:
+// the chosen role shows its questions and hides the questions of the other role.
+const roleRule = (condition, fields, action) =>
   `<p>${macro("confiform-field-definition-rules", [
-    param("condition", `role:${role}`),
-    param("fieldName", ROLE_FIELDS(role).join(",")),
-    param("action", "Show field"),
+    param("condition", condition),
+    param("fieldName", fields.join(",")),
+    param("action", action),
     param("actionFieldName", "role"),
   ])}</p>`;
+const other = (role) => (role === "mentor" ? "mentee" : "mentor");
+const showFor = (role) =>
+  roleRule(`role:${role}`, ROLE_FIELDS(role), "Show field") + "\n" + roleRule(`role:${role}`, ROLE_FIELDS(other(role)), "Hide field");
 
 // ---------------------------------------------------------------- page text (from the old pages)
 
@@ -137,6 +142,7 @@ ${FORM_FIELDS.map(definition).join("\n")}
 <p>----- rules: show the questions of the chosen role -----</p>
 ${showFor("mentor")}
 ${showFor("mentee")}
+${roleRule("role:[empty]", [...ROLE_FIELDS("mentor"), ...ROLE_FIELDS("mentee")], "Hide field")}
 <p>----- timestamp and semester: set for each new entry, not shown in the form. Change the semester here every semester. -----</p>
 ${macro("confiform-ifttt", [param("extras4", "true"), param("action", "Create ConfiForms Entry"), param("event", "onCreated"), param("title", `entryId=[entry.id]&timestamp.timestamp=[now]&semester=${FORM_SEMESTER}`)], "<p><br /></p>")}
 <p>${macro("confiform-field-definition-rules", [param("fieldName", "timestamp,semester"), param("action", "Hide field")])}</p>
