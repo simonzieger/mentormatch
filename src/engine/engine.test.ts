@@ -372,7 +372,7 @@ describe("same-gender wish of mentors", () => {
 describe("field from the study program", () => {
   it("knows every program of the new form", async () => {
     const { FORM_STUDY_PROGRAMS, FORM_PROGRAM_FIELD, optionId } = await import("../io/formSpec");
-    for (const p of FORM_STUDY_PROGRAMS) {
+    for (const p of FORM_STUDY_PROGRAMS.filter((x) => x !== "Other program")) {
       expect(FORM_PROGRAM_FIELD.get(p.toLowerCase())).toBeTruthy();
       expect(FORM_PROGRAM_FIELD.get(optionId(p))).toBeTruthy();
     }

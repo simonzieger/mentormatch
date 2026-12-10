@@ -58,8 +58,8 @@ export const FORM_HOBBIES = [
 ];
 
 /**
- * TUM study programs of the old forms (the mentee list, with the exchange options), and the field of each.
- * The form asks only for the program: the subject area follows from it, so the two cannot contradict.
+ * TUM study programs and the field of each. The form asks mentors for their program (not mentees);
+ * the subject area is its own question. The map also reads older exports, which had the exchange options.
  */
 const PROGRAMS: [string, Field][] = [
   ["MSc Informatics", "informatics"], ["MSc Informatics: Games Engineering", "informatics"],
@@ -72,16 +72,15 @@ const PROGRAMS: [string, Field][] = [
   ["MSc Mathematics in Data Science", "mathematics"], ["MSc Mathematics in Operations Research", "mathematics"],
   ["MSc Mathematics in Science and Engineering", "mathematics"],
   ["MSc Microelectronics and Chip Design", "ece"], ["BSc Electrical and Computer Engineering", "ece"], ["MSc Electrical and Computer Engineering", "ece"],
+];
+const EXCHANGE: [string, Field][] = [
   ["Exchange studies at TUM CIT Informatics", "informatics"], ["Exchange studies at TUM CIT Mathematics", "mathematics"],
   ["Exchange studies at TUM CIT Electrical and Computer Engineering", "ece"],
-  // A program that is missing in the list
-  ["Other program at TUM CIT Informatics", "informatics"], ["Other program at TUM CIT Mathematics", "mathematics"],
-  ["Other program at TUM CIT Electrical and Computer Engineering", "ece"],
 ];
-export const FORM_STUDY_PROGRAMS = PROGRAMS.map(([p]) => p);
+export const FORM_STUDY_PROGRAMS = [...PROGRAMS.map(([p]) => p), "Other program"];
 /** Study program (folded, as label or option id) -> field. */
 export const FORM_PROGRAM_FIELD = new Map<string, Field>(
-  PROGRAMS.flatMap(([p, f]) => [[p.toLowerCase(), f], [optionId(p), f]] as [string, Field][]),
+  [...PROGRAMS, ...EXCHANGE].flatMap(([p, f]) => [[p.toLowerCase(), f], [optionId(p), f]] as [string, Field][]),
 );
 
 /** Value of the semester field, set automatically for each new entry. Change it every semester (see docs/BAYERNCOLLAB-FORM.md). */
@@ -108,8 +107,9 @@ export const FORM_FIELDS: FormField[] = [
     description: "This address will be used for all Mentoring correspondence. Please make sure you provide a working address. Your match will receive this address in order to contact you.",
     validation: ["^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", "Please enter a valid email address."] },
   { name: "nationality", label: "Nationality", type: "smartselect2", for: "both", required: true, rawValues: COUNTRIES },
-  { name: "studyProgram", label: "TUM study program", type: "select2", for: "both", required: true, options: withIds(FORM_STUDY_PROGRAMS),
-    description: "Mentees: please indicate your prospective study program at TUM. It decides the program you are matched in (MINGA, Buddy or MIX). Not in the list? Choose \"Other program\" of your subject area." },
+  { name: "subjectArea", label: "Subject area affiliation", type: "select", for: "both", required: true, options: [
+    ["informatics", "Informatics (Computer Science)"], ["mathematics", "Mathematics"], ["ece", "Electrical and Computer Engineering"],
+  ], description: "Please indicate your field of study, so that you will be matched with the appropriate program." },
   { name: "language1", label: "Language 1", type: "select", for: "both", options: languages },
   { name: "language2", label: "Language 2", type: "select", for: "both", options: languages },
   { name: "language3", label: "Language 3", type: "select", for: "both", options: languages },
@@ -117,6 +117,8 @@ export const FORM_FIELDS: FormField[] = [
   { name: "hobby2", label: "Hobby 2", type: "select", for: "both", options: hobbies },
   { name: "hobby3", label: "Hobby 3", type: "select", for: "both", options: hobbies },
   // ---- only for mentors (shown when "I register as" is Mentor)
+  { name: "studyProgram", label: "TUM study program", type: "select2", for: "mentor", options: withIds(FORM_STUDY_PROGRAMS),
+    description: "TUM study program: the program you are currently enrolled in." },
   { name: "germanSkills", label: "German skills", type: "select", for: "mentor", options: yesNo,
     description: "German skills: are they good enough to converse with a mentee learning German?" },
   { name: "capacity", label: "Mentoring capacities", type: "select", for: "mentor", options: [["1", "1"], ["2", "2"], ["3", "3"]],

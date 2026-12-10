@@ -93,7 +93,7 @@ Repairs for known export problems:
 
 Columns are found by name: form labels (`Family Name *`), export names (`Family name (last name, surname)`) and field names (`familyname`). If a required column is not found, the user chooses it once; the choice is remembered in the browser.
 
-Required: first name, last name, email, subject area or study program. The new form has no subject area: each program of its list belongs to one field (`FORM_PROGRAM_FIELD` in `src/io/formSpec.ts`).
+Required: first name, last name, email, subject area or study program. Without a subject area, the field comes from the study program (`FORM_PROGRAM_FIELD` in `src/io/formSpec.ts`). The new form asks only mentors for their study program.
 
 ### 4.3 Normalization
 

@@ -244,11 +244,11 @@ describe("new form: one export for both roles", () => {
     expect(mentees.filteredByDate).toBe(18);
     const m = mentees.people[0];
     expect(m.field).not.toBeNull();
-    expect(["bsc", "msc", "exchange"]).toContain(m.level);
+    expect(m.level).toBe("unknown"); // mentees are not asked for their study program
+    expect(mentors.people.filter((p) => p.level !== "unknown").length).toBeGreaterThan(30);
     expect(m.birthDate).toBeNull(); // the new form does not ask for it
     expect(mentors.people.some((p) => p.wantsSameGender)).toBe(true); // mentors can wish it too
-    // No subject area question: the field comes from the study program.
-    expect(mentees.people.every((p) => p.field !== null)).toBe(true);
+    expect(mentees.people.every((p) => p.field !== null && p.studyProgram === "")).toBe(true); // mentees: no study program
     expect(mentors.people.every((p) => p.capacity >= 1 && p.capacity <= 3)).toBe(true);
     expect(mentees.people.some((p) => p.wantsSameGender)).toBe(true);
     expect(mentees.people.some((p) => !p.wantsSameGender)).toBe(true);

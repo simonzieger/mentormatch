@@ -100,7 +100,7 @@ ${rows(["role"])}
 ${rows(["firstName", "lastName", "gender", "email", "nationality"])}
 <hr />
 <p><strong>Academic details</strong></p>
-${rows(["studyProgram"])}
+${rows(["subjectArea"])}
 <hr />
 <p><strong>Language skills</strong></p>
 <p>We expect all applicants to have a sufficient knowledge of English and do not consider English skills for matching. Please indicate up to 3 languages, <strong>in descending order of priority</strong>, that you would like to speak with your match. You may skip one or more of these fields.</p>
@@ -158,7 +158,7 @@ ${macro("confiform-ifttt", [
 <ul>
 <li>Name: [entry.firstName] [entry.lastName]</li>
 <li>Email: [entry.email]</li>
-<li>TUM study program: [entry.studyProgram.label]</li>
+<li>Subject area: [entry.subjectArea.label]</li>
 </ul>
 <p>If something is wrong, please write to us – do not register a second time.</p>
 <p>After the registration deadline we match mentors and mentees and write to you with the result. Please note that we cannot always consider all of your preferences for the matching. Thank you for your understanding.</p>

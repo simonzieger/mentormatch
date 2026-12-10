@@ -81,7 +81,7 @@ export const DEFAULT_MAIL_SETTINGS: MailSettings = {
 we are happy to introduce you to each other as mentor and mentee in the {{program}} for the {{semester}}!
 
 Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}), {{mentorStudyProgram}}
-Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}), {{menteeStudyProgram}}{{#menteeHomeUniversity}}, coming from {{menteeHomeUniversity}}{{/menteeHomeUniversity}}
+Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}){{#menteeStudyProgram}}, {{menteeStudyProgram}}{{/menteeStudyProgram}}{{#menteeHomeUniversity}}, coming from {{menteeHomeUniversity}}{{/menteeHomeUniversity}}
 {{#arrivalDate}}Planned arrival in Munich: {{arrivalDate}}
 {{/arrivalDate}}{{#sharedHobbies}}
 You both like: {{sharedHobbies}}{{/sharedHobbies}}{{#sharedLanguages}}
@@ -173,6 +173,8 @@ Best regards,
  * so the newest default replaces it.
  */
 const EARLIER_DEFAULT_BODIES: Partial<Record<TemplateKind, string[]>> = {
+  // The new form does not ask mentees for their study program, so the comma before it is now optional.
+  match: [DEFAULT_MAIL_SETTINGS.templates.match.body.replace("Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}){{#menteeStudyProgram}}, {{menteeStudyProgram}}{{/menteeStudyProgram}}{{#menteeHomeUniversity}}", "Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}), {{menteeStudyProgram}}{{#menteeHomeUniversity}}")],
   menteeUnmatched: [`Dear {{firstName}},
 
 thank you for your registration for the {{program}} in the {{semester}}.
