@@ -90,7 +90,7 @@ const stepRules = [
 const intro = `<p><strong>Welcome to the CIT Mentoring Programs!</strong> Every semester, students of TUM School of CIT help international students who are new at TUM to get started in Munich – with paperwork, courses, finding your way around, and good company.</p>
 <p>There is one program for each subject area: <strong>MINGA</strong> (Informatics), <strong>Buddy</strong> (Mathematics) and <strong>MIX</strong> (Electrical and Computer Engineering). You register here once, and we match you within your subject area.</p>
 ${macro("info", [param("title", "Registration for the [SEMESTER]: until [DATE]")], `<p>Registering takes about 5 minutes. Answer the first question below – the next questions appear step by step. After you send the form, you get a confirmation email.</p>
-<p><strong>Made a mistake or changed your mind?</strong> Just fill in the form again with the same email address – we always use your <strong>last</strong> registration.</p>`)}
+<p><strong>Made a mistake or changed your mind?</strong> If you are logged in to this wiki, change your registration at the bottom of this page. Otherwise, just fill in the form again with the same email address – we always use your <strong>last</strong> registration.</p>`)}
 <p><strong>How it works</strong></p>
 <ol>
 <li><strong>Register</strong> with this form by the deadline.</li>
@@ -137,6 +137,31 @@ ${macro("expand", [param("title", "Privacy policy")], privacy)}<p>${star} ${fiel
 
 const timestampDefinition = `<p>${macro("confiform-field-definition", [param("fieldName", "timestamp"), param("fieldLabel", "Timestamp"), param("type", "datetime")])}</p>`;
 
+// ---------------------------------------------------------------- mails
+
+const MAIL_DETAILS = `<ul>
+<li>You registered as: [entry.role.label]</li>
+<li>Name: [entry.firstName] [entry.lastName]</li>
+<li>Email: [entry.email]</li>
+<li>Subject area: [entry.subjectArea.label]</li>
+</ul>`;
+const CHANGE_HINT = `<p><strong>Something wrong, or changed your mind?</strong> If you are logged in to this wiki, open the registration page and click <em>Edit</em> under “Change your registration”. Otherwise, just fill in the form again with the same email address – we always use your last registration. Once you have received your match, please write to us instead.</p>`;
+const MAIL_END = `<p>Best regards,</p>
+<p>-----</p>
+<p>Team Mentoring Programs<br />TUM School of CIT<br />${mail(MINGA)} (MINGA and Buddy)<br />${mail(MIX)} (MIX)</p>`;
+
+// ---------------------------------------------------------------- change your registration
+//
+// Only logged-in people own their entry, so only they can edit it (ConfiForms does not let anonymous
+// people edit). The filter shows the entries created by the current user; "!createdBy:[empty]" makes
+// sure that a visitor who is not logged in never sees anonymous entries of others.
+
+const OWN_ENTRIES = "createdBy:[entry._user] AND !createdBy:[empty]";
+const myRegistration = panel("cfmyregistration", "Already registered? Change your registration", `<p><strong>Logged in to this wiki</strong> (top right)? Your registration appears here – click <em>Edit</em> to change it. You get an email with your new details.</p>
+<p><strong>Not logged in, or registered without logging in?</strong> Just fill in the form again with the same email address – we always use your <strong>last</strong> registration.</p>
+${macro("confiform-table", [param("formName", FORM_NAME), param("filter", OWN_ENTRIES)],
+  ["created", "role", "firstName", "lastName", "email", "subjectArea"].map((n) => field(n)).join("") + macro("confiform-entry-edit", [], "<p><br /></p>"))}`);
+
 const page = `${intro}
 ${macro("confiform", [
   param("additionalFormAdmins", ADMINS),
@@ -164,24 +189,31 @@ ${macro("confiform-ifttt", [
   param("who", "[entry.email]"),
 ], `<p>Dear [entry.firstName],</p>
 <p>thank you for your registration for the CIT Mentoring Programs. Please check your most important details:</p>
-<ul>
-<li>You registered as: [entry.role.label]</li>
-<li>Name: [entry.firstName] [entry.lastName]</li>
-<li>Email: [entry.email]</li>
-<li>Subject area: [entry.subjectArea.label]</li>
-</ul>
-<p><strong>Something wrong, or changed your mind?</strong> Just fill in the form again with the same email address – we always use your last registration. Once you have received your match, please write to us instead.</p>
+${MAIL_DETAILS}
+${CHANGE_HINT}
 <p>After the registration deadline we match mentors and mentees and write to you with the result. Please note that we cannot always consider all of your preferences for the matching. Thank you for your understanding.</p>
 <p>If you can no longer take part (for example, because you postpone your study start), please let us know as soon as possible.</p>
-<p>Best regards,</p>
-<p>-----</p>
-<p>Team Mentoring Programs<br />TUM School of CIT<br />${mail(MINGA)} (MINGA and Buddy)<br />${mail(MIX)} (MIX)</p>`)}
+${MAIL_END}`)}
+<p>----- email after a change (logged-in people can change their registration below the form) -----</p>
+${macro("confiform-ifttt", [
+  param("action", "Send Email"),
+  param("extras", "confluence@tum.de"),
+  param("event", "onModified"),
+  param("title", "CIT Mentoring Programs: Registration changed - [entry.firstName] [entry.lastName]"),
+  param("who", "[entry.email]"),
+], `<p>Dear [entry.firstName],</p>
+<p>your registration for the CIT Mentoring Programs was changed. Your details now:</p>
+${MAIL_DETAILS}
+<p>If you did not make this change, please write to us.</p>
+${MAIL_END}`)}
 <p><br /></p>`)}${macro("confiform-entry-register", [
   param("formName", FORM_NAME),
-  param("registrationMessage", "Thanks! We've registered [entry.firstName] [entry.lastName] and sent a confirmation email to [entry.email]. To change something, just register again with the same email address – your last registration counts."),
+  param("registrationMessage", "Thanks! We've registered [entry.firstName] [entry.lastName] and sent a confirmation email to [entry.email]. To change something: logged in, use “Change your registration” below; otherwise just register again with the same email address – your last registration counts."),
   param("embedded", "true"),
   param("atlassian-macro-output-type", "INLINE"),
 ], layout)}
+<p><br /></p>
+${myRegistration}
 <p><br /></p>`;
 
 writeFileSync("docs/bayerncollab-page.xml", page);

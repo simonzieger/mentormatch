@@ -65,7 +65,7 @@ In step 2, click the pair and choose **Mentor/Mentee … left the program**, the
 - Only their partner is affected: a new partner in the same round if possible, and always a short info mail. All other pairs stay.
 - The person stays out in all later rounds. *take back in* under *Withdrawn* reverses it; *Undo* works too.
 
-**Corrections:** participants correct their data by registering again with the same email – the app always uses the **last** registration (also if they switched between mentor and mentee). After the matching, a new registration does not change an existing pair.
+**Corrections:** participants correct their data with *Edit* on the registration page (when logged in) or by registering again with the same email – the app always uses the **last** registration (also if they switched between mentor and mentee). After the matching, a new registration does not change an existing pair.
 
 A person who is simply missing in the export is **not** treated as withdrawn. Nothing changes for them. Only a withdrawal you mark in the app ends a pair.
 

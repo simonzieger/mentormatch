@@ -16,6 +16,7 @@ The app still reads the two old exports, so nothing breaks during the change.
 |---|---|---|
 | Role | two pages | first question *Which describes you?* – two plain options (“I already study at TUM …” / “I am new at TUM …”), because people mix up *mentor* and *mentee* |
 | Flow | one long form | five steps in panels; each step appears when the one before is answered (see *Rules*) |
+| Corrections | write to the team | logged in: *Edit* in “Change your registration” below the form (email after the change); not logged in: register again, the last registration counts |
 | Page text | long text above the form | short intro, *How it works* in three steps, details in expandable sections |
 | Semester | only in the text | set automatically for each entry (not shown in the form) – the app filters by it, no more guessing by date |
 | Hobbies | mentors: data page, mentees: fixed list | one list for both: the old mentee list plus cycling, cricket/handball/hockey/rugby, skating, writing; grouped by the interest areas the matching uses |
@@ -40,8 +41,9 @@ The whole page – text, form, field definitions, rules and confirmation mail �
 2. Open the **source editor** (`<>`), delete everything, paste the whole content of `bayerncollab-page.xml`, apply.
 3. Replace `[SEMESTER]` (twice) and `[DATE]` in the text.
 4. Publish (the form does not show in the preview). Test: at first only step 1 is visible. Choose an option – step 2 appears. Choose the subject area – step 3 for the chosen role appears; then step 4 and 5, one after the other.
-5. Make 2–3 test registrations, export them (form admin menu → Export → Excel or CSV), drop the file into MentorMatch. Then delete the test entries.
-6. Keep the old pages locked and link the new one.
+5. Check *Change your registration*: logged in, register once – your entry appears below the form with *Edit*; change something, you get the second mail. Then open the page in a **private window (not logged in)**: the table must show **no entries**. If it shows entries of others, delete the panel *Already registered? Change your registration* and tell the developer.
+6. Make 2–3 test registrations, export them (form admin menu → Export → Excel or CSV), drop the file into MentorMatch. Then delete the test entries.
+7. Keep the old pages locked and link the new one.
 
 ## Every semester
 
@@ -95,6 +97,7 @@ Role fields are not required in ConfiForms (a hidden required field could block 
   A rule finds its panel by a CSS selector: the panel that contains the anchor of the step (e.g. `cfstepabout`) or one of its fields (`#i_firstName`). If a rule does not work in BayernCollab, its panel just stays visible: the form still works, only less guided.
 - **Timestamp and semester:** as the timestamp on the old mentor page – set when the entry is created, hidden in the form.
 - **Confirmation mail** after each registration: the thank-you of the old pages, name, email and subject area to check, what happens next, how to withdraw, the contact addresses.
+- **Change your registration:** a panel below the form with a *TableView* of the person's own entries and an *Edit* button. Filter `createdBy:[entry._user] AND !createdBy:[empty]`: only entries the logged-in user created. ConfiForms lets only the owner (or form admins) edit an entry, and people who register without logging in own nothing – so for them the rule below applies. After a change, a second mail (*onModified*) sends the new details.
 - **Corrections:** people simply register again with the same email address; the page, the message after sending and the confirmation mail say so. MentorMatch uses only the last registration per semester and email, even if the role changed. After the matching, a new registration does not undo a pair (people write to the team instead).
 
 ---
