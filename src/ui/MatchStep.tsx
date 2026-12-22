@@ -53,7 +53,12 @@ export function MatchStep(p: Props) {
   // Which pairs to show: all, only the new ones of a late round, or only those that need a look.
   const [view, setView] = useState<"all" | "new" | "look">(late ? "new" : "all");
   const newPairs = p.pairs.filter((x) => !p.fixed.has(pairKey(x.mentorId, x.menteeId))).length;
-  const look = useMemo(() => pairsNeedingLook(p.pairs, p.mentors, p.config), [p.pairs, p.mentors, p.config]);
+  // Pairs of earlier rounds were decided and mailed already: only this round's pairs can need a look.
+  const look = useMemo(() => {
+    const all = pairsNeedingLook(p.pairs, p.mentors, p.config);
+    const old = new Set(p.pairs.filter((x) => p.fixed.has(pairKey(x.mentorId, x.menteeId))).map((x) => x.menteeId));
+    return new Map([...all].filter(([id]) => !old.has(id)));
+  }, [p.pairs, p.mentors, p.config, p.fixed]);
   const withdrawnPeople = [...p.allMentors, ...p.allMentees].filter((x) => p.ctx.withdrawn.has(x.id));
   const mentorById = useMemo(() => new Map(p.mentors.map((m) => [m.id, m])), [p.mentors]);
   const menteeById = useMemo(() => new Map(p.mentees.map((m) => [m.id, m])), [p.mentees]);
@@ -84,7 +89,7 @@ export function MatchStep(p: Props) {
   });
 
   const setW = (k: keyof Weights, v: number) => p.onConfig({ ...p.config, weights: { ...p.config.weights, [k]: v } });
-  const locked = p.pairs.filter((x) => x.locked).length;
+  const locked = p.pairs.filter((x) => x.locked && !p.fixed.has(pairKey(x.mentorId, x.menteeId))).length;
 
   return (
     <section class="step">
@@ -180,7 +185,7 @@ export function MatchStep(p: Props) {
           </button>
         </div>
         <button onClick={p.onReoptimize} title="Fixed pairs stay, the rest is matched again">
-          ↻ Re-optimize the rest{locked > 0 && ` (${locked} fixed)`}
+          ↻ Re-optimize the rest{locked > 0 && ` (${locked} pinned stay)`}
         </button>
         <button class="link" onClick={p.onReset} title="Undo all manual changes">Reset</button>
       </div>
@@ -224,6 +229,7 @@ export function MatchStep(p: Props) {
               <tr
                 class={cls("clickable", pair.locked && "locked", isFixed && "fixed", attn && "attn")}
                 key={pair.menteeId}
+                title={attn ? `Needs a look: ${attn.join(", ")}` : undefined}
                 onClick={() => setSelection({ kind: "pair", menteeId: me.id })}
               >
                 <td class={cls(sameMentor && "repeat")}>

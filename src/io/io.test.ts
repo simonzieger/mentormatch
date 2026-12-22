@@ -5,6 +5,7 @@ import { match, resolveConfig } from "../engine";
 import { autoMap, detectRole } from "./columns";
 import { DEFAULT_MAIL_SETTINGS, buildDrafts, emlZip, mailtoUrl, render, toEml } from "./email";
 import { buildWorkbook, workbookBytes } from "./exporter";
+import { strFromU8, unzipSync } from "fflate";
 import { guessRoundStart, readSheet, toPeople } from "./importer";
 import { matchRound, nextState, planMails, readState } from "./rounds";
 import { MENTEE_HEADERS, MENTOR_HEADERS, makeSample } from "./sample";
@@ -76,6 +77,9 @@ describe("import -> match -> export", () => {
     const free = rowsOf("Mentor places").map((r) => Number(r.Free));
     expect(free).toEqual([...free].sort((a, b) => b - a)); // free places first
     expect(readState(bytes.buffer as ArrayBuffer)?.people.size).toBe(mentors.length + mentees.length);
+    // The header row stays visible while scrolling (frozen pane, set in the finished file).
+    const files = unzipSync(bytes);
+    for (const n of Object.keys(files).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))) expect(strFromU8(files[n])).toContain('state="frozen"');
 
     const drafts = buildDrafts(DEFAULT_MAIL_SETTINGS, mentors, mentees, result.pairs,
       result.unmatchedMentees.map((u) => u.id), result.unmatchedMentorIds);
@@ -358,3 +362,4 @@ describe("earlier default of the match mail", () => {
     expect(customTemplates({ match: { ...now, body: oldest + "\nP.S." } }).match).toBeTruthy();
   });
 });
+

@@ -1,5 +1,6 @@
 /** Builds the result workbook (styled .xlsx). */
 import * as XLSX from "xlsx-js-style";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { FIELD_PROGRAM } from "../engine/normalize";
 import type { MatchConfig, Mentee, Mentor, Pair, UnmatchedMentee, UnmatchedMentor } from "../engine/types";
 import { blockerText, fieldName, fullName, isWarning, reasonText, shared, unmatchedMentorText, unmatchedText } from "./format";
@@ -159,5 +160,21 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
 }
 
 export function workbookBytes(wb: XLSX.WorkBook): Uint8Array {
-  return new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx", cellStyles: true }) as ArrayBuffer);
+  return freezeHeaderRows(new Uint8Array(XLSX.write(wb, { type: "array", bookType: "xlsx", cellStyles: true }) as ArrayBuffer));
+}
+
+/**
+ * The header row of every sheet stays visible while scrolling. The library cannot write frozen panes,
+ * so the sheet views are set in the finished file (an .xlsx is a ZIP of XML files).
+ */
+function freezeHeaderRows(bytes: Uint8Array): Uint8Array {
+  const files = unzipSync(bytes);
+  const frozen =
+    '<sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft"/></sheetView>';
+  for (const name of Object.keys(files)) {
+    if (!/^xl\/worksheets\/sheet\d+\.xml$/.test(name)) continue;
+    const xml = strFromU8(files[name]);
+    if (xml.includes('<sheetView workbookViewId="0"/>')) files[name] = strToU8(xml.replace('<sheetView workbookViewId="0"/>', frozen));
+  }
+  return zipSync(files);
 }
