@@ -105,7 +105,7 @@ export function MatchStep(p: Props) {
       <details class="card rules">
         <summary>
           <strong>Rules & weights</strong>
-          <span class="muted small"> · changes recalculate the matching at once (fixed pairs stay)</span>
+          <span class="muted small note">changes recalculate the matching at once; pinned pairs stay</span>
         </summary>
         <div class="rules-grid">
           <label class="check">
@@ -260,7 +260,7 @@ export function MatchStep(p: Props) {
                       📌
                     </button>
                   )}
-                  <button class="small-btn" onClick={() => setSelection({ kind: "pair", menteeId: me.id })}>Edit ›</button>
+                  <button class="small-btn" onClick={() => setSelection({ kind: "pair", menteeId: me.id })}>Edit</button>
                 </td>
               </tr>
             );
@@ -280,7 +280,7 @@ export function MatchStep(p: Props) {
                     <td class="who"><PersonCell person={m} round={p.ctx.firstRound[m.id]} extra={m.nationality} /></td>
                     <td><Reason r={menteeOpenReason(m, p.mentors, p.pairs, p.forbidden, p.config)} /></td>
                     <td class="acts">
-                      <button class="small-btn">Find a mentor ›</button>
+                      <button class="small-btn">Find a mentor</button>
                     </td>
                   </tr>
                 ))}
@@ -305,7 +305,7 @@ export function MatchStep(p: Props) {
                       </td>
                       <td><Reason r={mentorOpenReason(m, p.mentees, p.pairs, p.forbidden, p.config)} /></td>
                       <td class="acts">
-                        <button class="small-btn">Give a mentee ›</button>
+                        <button class="small-btn">Give a mentee</button>
                       </td>
                     </tr>
                   );
@@ -319,7 +319,7 @@ export function MatchStep(p: Props) {
         <div class="alert soft">
           <b>{p.ctx.missing.length} people from the memory are missing in the current export.</b> Nothing changes for them:
           their pairs stay, they get no mails, and missing mentors get no new mentees. Check in BayernCollab whether the
-          registration was deleted by mistake. If somebody really stops: open the pair (“Edit ›”) and choose “… left the program”.
+          registration was deleted by mistake. If somebody really stops: open the pair (“Edit”) and choose “… left the program”.
           <div class="chips">
             {p.ctx.missing.map((m) => (
               <span class="chip" title={m.email}>{m.role === "mentor" ? "Mentor" : "Mentee"} {m.firstName} {m.lastName}</span>
@@ -355,7 +355,7 @@ export function MatchStep(p: Props) {
           )}
           {locked > 0 && ` · ${locked} pinned`}
         </span>
-        <button class="primary" onClick={p.onNext}>Continue to mails & result →</button>
+        <button class="primary" onClick={p.onNext}>Continue to mails & result</button>
       </div>
 
       {selection && (
@@ -403,7 +403,7 @@ function Stat({ value, label, good, warn, onClick }: { value: string | number; l
 }
 
 function Reason({ r }: { r: OpenReason }) {
-  return <span class={cls("open-reason", r.actionable && "actionable")}>{r.actionable ? "→ " : ""}{r.text}</span>;
+  return <span class={cls("open-reason", r.actionable && "actionable")}>{r.text}</span>;
 }
 
 function PersonCell({ person, extra, warn, round }: { person: Mentor | Mentee; extra?: string; warn?: string; round?: number }) {

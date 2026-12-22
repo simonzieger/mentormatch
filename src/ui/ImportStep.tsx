@@ -95,7 +95,7 @@ export function ImportStep(p: Props) {
           {isMemoryOnly(p.roundMode)
             ? "MentorMatch_date_time_….xlsx"
             : `The registration form (or the two old mentor and mentee exports)${p.roundMode === "late" ? " + MentorMatch_….xlsx" : ""}`}{" "}
-          · or click to choose files
+          – or click to choose files
         </span>
       </label>
       <div class="drop-foot">
@@ -133,7 +133,7 @@ export function ImportStep(p: Props) {
 
       <div class="actions">
         <button class="primary" disabled={!p.ready} onClick={p.onNext}>
-          {p.roundMode === "broadcast" ? "Continue to broadcast mail →" : p.roundMode === "certificates" ? "Continue to certificates →" : "Continue to matching →"}
+          {p.roundMode === "broadcast" ? "Continue to broadcast mail" : p.roundMode === "certificates" ? "Continue to certificates" : "Continue to matching"}
         </button>
         {!p.ready && <span class="muted">{missingText}</span>}
       </div>

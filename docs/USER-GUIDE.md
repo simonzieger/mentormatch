@@ -74,14 +74,14 @@ Participants correct their data themselves: logged in with *Edit* on the registr
 3. Check **Semester** (new form) or the date under **Use only current registrations** (old forms). The export contains all semesters; the app suggests the current one.
 4. If a yellow box appears (unknown subject area, possible duplicates), follow its instructions.
 5. **Continue to matching.** Click **Needs a look**: it lists only the pairs with a problem – another field (Math↔Informatics), a same-gender or German wish not met, a mentor who arrives 2+ weeks after the mentee, or a mentor over capacity. Often there is no better partner; then keep the pair. Each pair shows why it was made (green = in common, orange = problem).
-   - **Click a pair** (or *Edit ›*). A panel opens with both people in detail:
+   - **Click a pair** (or *Edit*). A panel opens with both people in detail:
      - **Change mentor** – a list of fitting mentors with free places, best first. *Choose* makes the change and pins it.
      - **Change mentee** – the same from the mentor's side. Mentees without a mentor come first. If you pick a mentee who already has a mentor, the two mentors **swap** (the panel says exactly what happens before you click). If the mentor has a free place, you can also *add* the mentee as an extra one.
      - **Release this pair** – both stay in the program; the mentee moves to *Mentees without a mentor*.
      - **… left the program** – see *Somebody leaves* below.
    - **📌** in the table pins a pair: it stays when you click *Re-optimize the rest*.
    - Every change shows a notice at the bottom with **Undo**.
-   - Mentees without a mentor: click *Find a mentor ›*. Mentors without a mentee: click the name → *Give … a mentee*.
+   - Mentees without a mentor: click *Find a mentor*. Mentors without a mentee: click the name → *Give … a mentee*.
    ![Matching step with "Needs a look"](screenshot-matching.png)
 
 6. **Continue to mails & result.** The page has two steps:

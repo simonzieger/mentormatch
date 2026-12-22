@@ -191,7 +191,7 @@ export function ExportStep(p: Props) {
       <details class="card mail-list" open={drafts.length > 0 && drafts.length <= 8}>
         <summary>
           <strong>Mails of this round ({drafts.length})</strong>
-          <span class="muted small"> · check each mail, or send them one by one{done.size > 0 && ` · ${done.size} opened`}</span>
+          <span class="muted small note">check each mail, or send them one by one{done.size > 0 && `; ${done.size} opened`}</span>
         </summary>
         <div class="inline wrap mail-tools">
           {ROUND_KINDS.map((k) => (
@@ -249,7 +249,7 @@ export function ExportStep(p: Props) {
         </ul>
       </details>
       <details class="card">
-        <summary><strong>Edit templates & sender</strong> <span class="muted small">· saved in this browser</span></summary>
+        <summary><strong>Edit templates & sender</strong> <span class="muted small note">saved in this browser</span></summary>
         <div class="settings-grid">
           <label>Semester (used in the text)<input value={p.mail.semester} onInput={(e) => p.onMail({ ...p.mail, semester: (e.target as HTMLInputElement).value })} /></label>
           <label>Signature<input value={p.mail.signature} onInput={(e) => p.onMail({ ...p.mail, signature: (e.target as HTMLInputElement).value })} /></label>
@@ -301,7 +301,7 @@ export function ExportStep(p: Props) {
         <span>
           <b>Broadcast mail</b> <span class="muted small">– e.g. an invitation to a get-together, also to people without a match.</span>
         </span>
-        <button onClick={p.onBroadcast}>Write a broadcast mail →</button>
+        <button onClick={p.onBroadcast}>Write a broadcast mail</button>
       </div>
 
     </section>
@@ -352,7 +352,7 @@ export function TestModeBar({ testTo, onTestTo }: { testTo: string; onTestTo: (a
   }
   return (
     <div class="card test-mode on">
-      <b>TEST MODE</b> – every mail goes to <b>{testTo}</b>. The real recipients are named in each mail. Participants get
+      <b>Test mode</b>: every mail goes to <b>{testTo}</b>. The real recipients are named in each mail. Participants get
       nothing.{" "}
       <button
         onClick={() => {

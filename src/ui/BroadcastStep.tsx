@@ -145,7 +145,7 @@ export function BroadcastStep(p: Props) {
 
       <div class="grid3">
         <div class="card">
-          <h3>A · Outlook package (recommended)</h3>
+          <h3>Outlook package (recommended)</h3>
           <p class="muted small">
             Personal mails to everybody, with classic Outlook on Windows. Unzip, double-click <i>START</i>: all mails appear as
             drafts in Outlook. Check them, then type SEND once.
@@ -158,7 +158,7 @@ export function BroadcastStep(p: Props) {
           </button>
         </div>
         <div class="card">
-          <h3>B · Word mail merge</h3>
+          <h3>Word mail merge</h3>
           <p class="muted small">
             If the Outlook package is blocked on your PC. Download the list, then in Word: <i>Mailings → Start Mail Merge → E-mail
             Messages → Select Recipients → Use an Existing List</i>. Write the text, insert fields like «FirstName», then{" "}
@@ -167,7 +167,7 @@ export function BroadcastStep(p: Props) {
           <button disabled={!selected.length} onClick={downloadMergeList}>⤓ Recipient list for Word (.xlsx)</button>
         </div>
         <div class="card">
-          <h3>C · One mail, everybody in BCC</h3>
+          <h3>One mail, everybody in BCC</h3>
           <p class="muted small">
             Fastest, but <b>not personal</b> (no names, no partners). Copy the addresses in groups of 50 and paste them into
             the BCC field.
@@ -191,7 +191,7 @@ export function BroadcastStep(p: Props) {
       <details class="card mail-list">
         <summary>
           <strong>Mails one by one ({drafts.length})</strong>
-          <span class="muted small"> · check each mail, or open them one by one{done.size > 0 && ` · ${done.size} opened`}</span>
+          <span class="muted small note">check each mail, or open them one by one{done.size > 0 && `; ${done.size} opened`}</span>
         </summary>
         <div class="card-head">
           <span />

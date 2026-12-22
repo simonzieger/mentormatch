@@ -320,7 +320,7 @@ export function CertificateStep(p: Props) {
       )}
 
       <details class="card">
-        <summary><strong>Edit the certificate and the mail</strong> <span class="muted small">· saved in this browser</span></summary>
+        <summary><strong>Edit the certificate and the mail</strong> <span class="muted small note">saved in this browser</span></summary>
         <div class="settings-grid one">
           <label>Title<input value={s.title} onInput={(e) => set({ title: (e.target as HTMLInputElement).value })} /></label>
           <label>

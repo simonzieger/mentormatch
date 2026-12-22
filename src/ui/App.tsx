@@ -519,26 +519,28 @@ export function App() {
   return (
     <div class="app">
       <header>
-        <div class="brand">
-          <span class="logo" aria-hidden="true"><i /><i /></span>
-          <div>
-            <h1>MentorMatch</h1>
-            <div class="muted small">
-              CIT Mentoring Programs · MINGA · Buddy · MIX
-              {roundTag && <span class="round-tag">{roundTag}</span>}
-              {testTo && <span class="round-tag test">TEST MODE</span>}
+        <div class="masthead">
+          <div class="brand">
+            <span class="logo" aria-hidden="true"><i /><i /></span>
+            <div>
+              <h1>MentorMatch</h1>
+              <div class="tagline">
+                <span>Matching for MINGA, Buddy and MIX</span>
+                {roundTag && <span class="round-tag">{roundTag}</span>}
+                {testTo && <span class="round-tag test">Test mode</span>}
+              </div>
             </div>
           </div>
+          <button
+            class="guide-btn"
+            onClick={() => {
+              setShowGuide(true);
+              closeWelcome();
+            }}
+          >
+            Guide
+          </button>
         </div>
-        <button
-          class="guide-btn"
-          onClick={() => {
-            setShowGuide(true);
-            closeWelcome();
-          }}
-        >
-          ? Guide
-        </button>
         <nav class="steps">
           {steps.map(([n, label], i) => (
             <button
@@ -696,16 +698,15 @@ export function App() {
         </div>
       )}
       <footer class="muted small">
-        All data stays in this browser. · Settings:{" "}
+        All data stays in this browser. Settings (templates, rules, certificate texts, signature, logo):{" "}
         <button class="link small" onClick={exportSettings} title="Templates, rules, certificate texts, signature and logo – e.g. for another computer or a colleague">
           save to a file
         </button>{" "}
-        ·{" "}
+        or{" "}
         <label class="link small file-link">
           load from a file
           <input type="file" accept=".json,application/json" onChange={(e) => importSettings((e.target as HTMLInputElement).files?.[0])} />
-        </label>{" "}
-        · MentorMatch
+        </label>
       </footer>
     </div>
   );
