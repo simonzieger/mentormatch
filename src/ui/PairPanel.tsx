@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "preact/hooks";
 import { candidatesFor, candidatesForMentor, capacityOf, pairKey } from "../engine/match";
 import { planMenteeChange } from "../io/manual";
 import type { MatchConfig, Mentee, Mentor, Pair } from "../engine/types";
-import { blockerText, fieldName, fmtDate, fullName, isWarning, reasonText, shortHobby } from "../io/format";
+import { blockerText, chipClass, fieldName, fmtDate, fullName, isWarning, reasonText, shortHobby } from "../io/format";
 import { roundLabel, type RoundContext } from "../io/rounds";
 import { cls } from "./util";
 
@@ -71,7 +71,7 @@ export function PairPanel(p: Props) {
             <div class="chips">
               {pair.blocker && <span class="chip bad">{blockerText(pair)}</span>}
               {pair.reasons.map((r) => (
-                <span class={cls("chip", isWarning(r) ? "bad" : "good")}>{reasonText(r)}</span>
+                <span class={cls("chip", chipClass(r))}>{reasonText(r)}</span>
               ))}
               {!pair.reasons.length && !pair.blocker && <span class="muted small">Nothing special in common – the rules still allow this pair.</span>}
             </div>

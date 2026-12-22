@@ -41,6 +41,13 @@ export function reasonText(r: Reason): string {
 
 export const isWarning = (r: Reason) => r.points < 0 || r.code === "crossField";
 
+/** From this many days after the mentee's arrival, a later mentor counts as a problem ("Needs a look"). */
+export const LATE_DAYS = 14;
+/** Small minus points that are no problem (a mentor a few days later): grey, not orange. */
+export const isMinor = (r: Reason) => r.code === "lateAvailability" && Number(r.detail) < LATE_DAYS;
+/** Chip colour of a reason: good, minor (grey) or a warning. */
+export const chipClass = (r: Reason) => (isMinor(r) ? "minor" : isWarning(r) ? "bad" : "good");
+
 export const unmatchedText = (u: UnmatchedMentee["reason"]) =>
   u === "noCompatibleMentor" ? "No mentor in a fitting field" : "All fitting mentors are full";
 export const unmatchedMentorText = (u: UnmatchedMentor["reason"]) =>

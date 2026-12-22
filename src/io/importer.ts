@@ -236,7 +236,9 @@ export function toPeople<R extends Role>(
       issues.push({ row: i + 1, name, message: "No valid email – row skipped" });
       return;
     }
-    const studyProgram = clean(fromFormId(get("studyProgram")));
+    // "Other program" (new form) says nothing about the program: treat it as empty (no "Other program" in mails).
+    const rawProgram = clean(fromFormId(get("studyProgram")));
+    const studyProgram = /^other( program)?$/i.test(rawProgram) ? "" : rawProgram;
     const key = fieldKey(get("subjectArea"), studyProgram);
     // New form: no subject area question – the study program says it (FORM_PROGRAM_FIELD).
     const subject = get("subjectArea");

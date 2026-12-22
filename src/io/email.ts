@@ -80,7 +80,7 @@ export const DEFAULT_MAIL_SETTINGS: MailSettings = {
 
 we are happy to introduce you to each other as mentor and mentee in the {{program}} for the {{semester}}!
 
-Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}), {{mentorStudyProgram}}
+Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}){{#mentorStudyProgram}}, {{mentorStudyProgram}}{{/mentorStudyProgram}}
 Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}){{#menteeStudyProgram}}, {{menteeStudyProgram}}{{/menteeStudyProgram}}{{#menteeHomeUniversity}}, coming from {{menteeHomeUniversity}}{{/menteeHomeUniversity}}
 {{#arrivalDate}}Planned arrival in Munich: {{arrivalDate}}
 {{/arrivalDate}}{{#sharedHobbies}}
@@ -173,8 +173,12 @@ Best regards,
  * so the newest default replaces it.
  */
 const EARLIER_DEFAULT_BODIES: Partial<Record<TemplateKind, string[]>> = {
-  // The new form does not ask mentees for their study program, so the comma before it is now optional.
-  match: [DEFAULT_MAIL_SETTINGS.templates.match.body.replace("Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}){{#menteeStudyProgram}}, {{menteeStudyProgram}}{{/menteeStudyProgram}}{{#menteeHomeUniversity}}", "Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}), {{menteeStudyProgram}}{{#menteeHomeUniversity}}")],
+  // A study program may be empty now (mentees are not asked; "Other program" counts as none), so the comma
+  // before it is optional. Earlier defaults: both programs always, then only the mentee's optional.
+  match: [
+    DEFAULT_MAIL_SETTINGS.templates.match.body.replace("Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}){{#mentorStudyProgram}}, {{mentorStudyProgram}}{{/mentorStudyProgram}}", "Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}), {{mentorStudyProgram}}").replace("Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}){{#menteeStudyProgram}}, {{menteeStudyProgram}}{{/menteeStudyProgram}}{{#menteeHomeUniversity}}", "Mentee: {{menteeFirstName}} {{menteeLastName}} ({{menteeEmail}}), {{menteeStudyProgram}}{{#menteeHomeUniversity}}"),
+    DEFAULT_MAIL_SETTINGS.templates.match.body.replace("Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}){{#mentorStudyProgram}}, {{mentorStudyProgram}}{{/mentorStudyProgram}}", "Mentor: {{mentorFirstName}} {{mentorLastName}} ({{mentorEmail}}), {{mentorStudyProgram}}"),
+  ],
   menteeUnmatched: [`Dear {{firstName}},
 
 thank you for your registration for the {{program}} in the {{semester}}.

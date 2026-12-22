@@ -345,3 +345,16 @@ describe("register again to correct", () => {
     expect(names(split.mentee!.rows)).toEqual(["Anna winter-2026-27"]);
   });
 });
+
+describe("earlier default of the match mail", () => {
+  it("is replaced by the new default, an own text is kept", async () => {
+    const { customTemplates, DEFAULT_MAIL_SETTINGS: D } = await import("./email");
+    const now = D.templates.match;
+    const oldest = now.body
+      .replace("{{#mentorStudyProgram}}, {{mentorStudyProgram}}{{/mentorStudyProgram}}", ", {{mentorStudyProgram}}")
+      .replace("{{#menteeStudyProgram}}, {{menteeStudyProgram}}{{/menteeStudyProgram}}", ", {{menteeStudyProgram}}");
+    expect(oldest).not.toBe(now.body);
+    expect(customTemplates({ match: { ...now, body: oldest } })).toEqual({});
+    expect(customTemplates({ match: { ...now, body: oldest + "\nP.S." } }).match).toBeTruthy();
+  });
+});

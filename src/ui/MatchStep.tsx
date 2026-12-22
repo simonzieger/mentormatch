@@ -1,7 +1,7 @@
 import { useMemo, useState } from "preact/hooks";
 import { candidatesFor, capacityOf, computeStats } from "../engine/match";
 import { DEFAULT_WEIGHTS, type Field, type MatchConfig, type Mentee, type Mentor, type Pair, type Weights } from "../engine/types";
-import { blockerText, FIELD_NAME, fieldName, fmtDate, fullName, isWarning, reasonText, unmatchedText } from "../io/format";
+import { blockerText, chipClass, FIELD_NAME, fieldName, fmtDate, fullName, reasonText, unmatchedText } from "../io/format";
 import { pairKey } from "../engine/match";
 import { roundLabel, type RoundContext } from "../io/rounds";
 import { menteeOpenReason, mentorOpenReason, type OpenReason } from "../io/openReasons";
@@ -238,7 +238,7 @@ export function MatchStep(p: Props) {
                 <td class="reasons">
                   {pair.blocker && <span class="chip bad">{blockerText(pair)}</span>}
                   {pair.reasons.map((r) => (
-                    <span class={cls("chip", isWarning(r) ? "bad" : "good")} title={`${r.points > 0 ? "+" : ""}${r.points} points`}>
+                    <span class={cls("chip", chipClass(r))} title={`${r.points > 0 ? "+" : ""}${r.points} points`}>
                       {reasonText(r)}
                     </span>
                   ))}
@@ -337,7 +337,18 @@ export function MatchStep(p: Props) {
         </div>
       )}
 
-      <div class="actions">
+      {/* Stays at the bottom of the window while the list scrolls by. */}
+      <div class="action-bar">
+        <span class="muted small">
+          <b>{stats.matched}/{stats.mentees}</b> mentees with a mentor
+          {look.size > 0 && (
+            <>
+              {" · "}
+              <button class="link small warn-link" onClick={() => setView("look")}>{look.size} need a look</button>
+            </>
+          )}
+          {locked > 0 && ` · ${locked} pinned`}
+        </span>
         <button class="primary" onClick={p.onNext}>Continue to mails & result →</button>
       </div>
 

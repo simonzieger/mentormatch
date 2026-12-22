@@ -6,10 +6,9 @@
  */
 import { capacityOf } from "../engine/match";
 import type { MatchConfig, Mentor, Pair } from "../engine/types";
-import { blockerText } from "./format";
+import { blockerText, LATE_DAYS } from "./format";
 
-/** From this many days after the mentee's arrival, a later mentor counts as a problem. */
-export const LATE_DAYS = 14;
+export { LATE_DAYS };
 
 export function attentionReasons(pair: Pair, mentor: Mentor | undefined, load: number, config: MatchConfig): string[] {
   const out: string[] = [];

@@ -506,7 +506,13 @@ export function App() {
       suggestSemester((broadcastOnly ? memory?.state : state)?.rounds[0]?.date ?? new Date())
     );
   }, [broadcastOnly, importedMentees, memory, state, semester]);
-  const steps: [Step, string][] = [[1, "Load"], [2, "Check matching"], [3, "Mails & result"], [4, "Broadcast"], [5, "Certificates"]];
+  // Only the steps of the chosen task. A broadcast mail can follow a round, so it stays there as a last, optional step.
+  const steps: [Step, string][] =
+    roundMode === "broadcast"
+      ? [[1, "Load"], [4, "Broadcast mail"]]
+      : roundMode === "certificates"
+        ? [[1, "Load"], [5, "Certificates"]]
+        : [[1, "Load"], [2, "Check matching"], [3, "Mails & result"], [4, "Broadcast mail"]];
   const roundTag = roundMode === "broadcast" ? "Broadcast" : roundMode === "certificates" ? "Certificates" : roundReady ? roundLabel(ctx.roundIndex) : "";
   const enabled = (n: Step) => n === 1 || (n >= 4 ? broadcastReady : !broadcastOnly && ready);
 
@@ -534,9 +540,14 @@ export function App() {
           ? Guide
         </button>
         <nav class="steps">
-          {steps.map(([n, label]) => (
-            <button class={cls(step === n && "active", !enabled(n) && "disabled")} disabled={!enabled(n)} onClick={() => setStep(n)}>
-              <span class="num">{n}</span>
+          {steps.map(([n, label], i) => (
+            <button
+              class={cls(step === n && "active", !enabled(n) && "disabled", step > n && n < 3 && enabled(n) && "done", n === 4 && !broadcastOnly && "optional")}
+              disabled={!enabled(n)}
+              onClick={() => setStep(n)}
+              title={n === 4 && !broadcastOnly ? "Optional: e.g. an invitation to a get-together" : undefined}
+            >
+              <span class="num">{step > n && n < 3 && enabled(n) ? "✓" : i + 1}</span>
               {label}
             </button>
           ))}

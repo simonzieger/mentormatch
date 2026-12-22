@@ -129,7 +129,9 @@ export function CertificateStep(p: Props) {
     logo: p.logo ? dataUrlBytes(p.logo.dataUrl) : null,
   });
   const stamp = () => `${today()}_${nowTime()}`;
-  const missing = [!s.signerName.trim() && "the signer's name", !p.signature && "the signature"].filter(Boolean);
+  // A certificate needs a signer; the signature image may be left out only with a digital signature.
+  const missing = [!s.signerName.trim() && "the signer's name", !p.signature && !p.signKey && "the signature"].filter(Boolean);
+  const blocked = !selected.length || !!busy || missing.length > 0;
 
   async function pdfFor(r: Recipient) {
     return certificatePdf(certificateInput(r, p.mail, new Date()), s, images(), p.signKey?.key ?? null);
@@ -265,12 +267,12 @@ export function CertificateStep(p: Props) {
         <div class="card">
           <h3>Check and send</h3>
           <SemesterCheck mail={p.mail} onMail={p.onMail} hint={p.semesterHint} />
-          {missing.length > 0 && <div class="alert soft">Still missing: {missing.join(" and ")}.</div>}
+          {missing.length > 0 && <div class="alert soft">Still missing: {missing.join(" and ")} (left, under <i>Signature</i>). The preview works already.</div>}
           <div class="cert-actions">
             <button onClick={preview} disabled={!mentors.length}>Preview the first certificate</button>
             <button
               class="primary"
-              disabled={!selected.length || !!busy}
+              disabled={blocked}
               onClick={() => build((d) => download(`MentorMatch-Outlook_${test}Certificates_${stamp()}.zip`, outlookPackage(d, `${p.testTo ? "TEST " : ""}MentorMatch Certificates ${today()} ${nowTime()}`), "application/zip"))}
             >
               ⤓ Outlook package ({selected.length} mails with PDF)
@@ -279,7 +281,7 @@ export function CertificateStep(p: Props) {
             <details class="other-ways">
               <summary>Other ways</summary>
               <p class="muted small">
-                <button class="link small" disabled={!selected.length || !!busy} onClick={() => build((d) => download(`MentorMatch-Certificates_${test}${stamp()}.zip`, emlZip(d), "application/zip"))}>
+                <button class="link small" disabled={blocked} onClick={() => build((d) => download(`MentorMatch-Certificates_${test}${stamp()}.zip`, emlZip(d), "application/zip"))}>
                   ⤓ .eml drafts with PDF
                 </button>{" "}
                 – for classic Outlook without the script.
@@ -287,7 +289,7 @@ export function CertificateStep(p: Props) {
               <p class="muted small">
                 <button
                   class="link small"
-                  disabled={!selected.length || !!busy}
+                  disabled={blocked}
                   onClick={() =>
                     build((d) => {
                       const files: Record<string, Uint8Array> = {};
