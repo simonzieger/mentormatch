@@ -79,7 +79,8 @@ export function Guide({ onClose }: { onClose: () => void }) {
 
         <p class="muted small">
           Privacy: files are read only in this browser; nothing is uploaded. The result Excel contains personal data – keep it
-          on an approved drive. Full documentation: <code>docs/DOCUMENTATION.md</code>.
+          on an approved drive. The full guide with pictures and a semester plan:{" "}
+          <a href="https://github.com/simonzieger/mentormatch/blob/main/docs/USER-GUIDE.md" target="_blank" rel="noopener">User guide (online)</a>.
         </p>
       </div>
     </div>

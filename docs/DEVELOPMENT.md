@@ -90,7 +90,12 @@ The new registration page ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)) fixes t
 
 - `npm test` must pass before every commit. The tests cover normalization, scoring, the solver, rule order, all round scenarios, the memory format (write and read back), mails, broadcast and the Outlook package.
 - New logic gets a test next to its module (`*.test.ts`).
-- The UI has no automated tests. Check changes by hand with the demo data, in Chrome or Edge and in Safari.
+- The UI has no automated tests. Check changes by hand with the demo data, in Chrome or Edge and in Safari. Before a release, click through once (10 minutes):
+  1. *Try it with demo data* → matching → change a pair, undo it → mails & result → Outlook package and result Excel download.
+  2. Reload → *Late round* → *Practice: demo exports with late registrations* + the result Excel from 1 → mark one person as left → only the changes get mails → save.
+  3. *Broadcast mail* and *Certificates* with the newest result Excel (certificates: a test signature PNG, preview).
+  4. *Test mode* on: the subject starts with `[TEST]`, every mail goes to the test address.
+  5. The browser console shows no errors.
 - The Outlook package (`io/outlook.ts`) can only be tested on Windows with classic Outlook (tested successfully in December 2026). After a change to it, test again with the app's **test mode**, so all mails go to your own address.
 
 ---
@@ -116,5 +121,5 @@ Versions: patch (`1.0.1`) for fixes, minor (`1.1.0`) for new features, major (`2
 
 ## 8. Open points
 
-- The BayernCollab forms are going to be reworked; adapt the column aliases with 2–3 test registrations from the new forms.
+- The new registration page ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)) is not yet tested in BayernCollab: the step rules, the radio field, the mails and *Change your registration* are written from the ConfiForms documentation. After the first test, adapt the page (`npm run form-page`) and, if needed, the column aliases.
 - Possible later: hosting the app on GitHub Pages (it would still run fully in the browser).

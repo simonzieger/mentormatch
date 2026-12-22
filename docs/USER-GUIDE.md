@@ -1,27 +1,73 @@
 # MentorMatch – User guide
 
-MentorMatch matches the mentees and mentors of the CIT mentoring programs (MINGA, Buddy, MIX) and prepares all mails.
-It is **one file**: `MentorMatch.html`. Double-click it. It opens in your browser. Nothing to install, nothing is uploaded.
+MentorMatch pairs the mentees and mentors of the CIT mentoring programs (MINGA, Buddy, MIX) and writes all the mails for you.
+This guide is for the people who run the programs. You need no technical knowledge.
+
+---
+
+## Quick start (5 minutes)
+
+1. **Get the app.** Open the [latest release](https://github.com/simonzieger/mentormatch/releases/latest) and download **`MentorMatch.html`** (under *Assets*). Put it into your team folder.
+2. **Open it.** Double-click the file. It opens in your browser (Chrome, Edge, Firefox or Safari). Nothing to install. No data leaves your computer.
+3. **Practice.** Click **Try it with demo data**. You get invented people and can try everything. Nothing is sent.
+4. **Read** *Your semester at a glance* below. It says what to do when.
+
+The app also has a short guide inside: click **? Guide** at the top right.
+
+---
+
+## Your semester at a glance
+
+| When | What you do | Where |
+|---|---|---|
+| Before the registration opens | Set the new semester and the deadline on the registration page. | BayernCollab – see [Every semester](BAYERNCOLLAB-FORM.md#every-semester) |
+| After the registration deadline | **Main round**: match everybody, send the mails, save the result Excel. | MentorMatch → *Main round* |
+| When new people register, or somebody leaves | **Late round**: match the new people, send only the new mails, save a new result Excel. | MentorMatch → *Late round* |
+| Before each get-together | **Broadcast mail**: one invitation to everybody (or to a group). | MentorMatch → *Broadcast mail* |
+| End of the semester | **Certificates** for the mentors, as PDF by mail. | MentorMatch → *Certificates* |
+
+**One person per semester runs the rounds.** If two people work in parallel with different Excel files, the app loses track.
 
 ---
 
 ## The three golden rules
 
-1. **Save the result Excel after every round.** It is the memory of the app.
+1. **Save the result Excel after every round.** It is the memory of the app: who is matched with whom, who got which mail, who left.
 2. **Always load the newest result Excel.** Its name has date and time: `MentorMatch_2026-10-15_14-30_Late-round-1.xlsx`.
 3. **Keep all versions** in one team folder. Never delete old ones. They let you undo a mistake.
 
 ---
 
-## Before you start
+## Words in this guide
 
-- Export the registrations from BayernCollab (Excel or CSV): with the new registration page it is **one file** for mentors and mentees; with the old pages, two files (mentors, mentees).
-- For a late round or a broadcast mail: find the **newest result Excel** in the team folder.
-- First time? Click **Try it with demo data** and play through a round with invented people. Nothing is sent.
+| Word | Meaning |
+|---|---|
+| **Export** | The file with all registrations. You download it from the registration page in BayernCollab. |
+| **Result Excel** | The file MentorMatch saves at the end of a round. Load it again in the next round. |
+| **Main round** | The first matching of a semester, after the registration deadline. Everybody gets a mail. |
+| **Late round** | Every matching after the main round. Existing pairs stay. Only changes get a mail. |
+| **Needs a look** | The pairs with a problem, e.g. different subjects or a wish that is not met. Only these need your check. |
+| **Pin 📌** | Keeps a pair when you let the app re-calculate the rest. |
+| **Outlook package** | A download that puts all mails into Outlook as drafts. You check them, then send all at once. |
+| **Test mode** | Every mail goes to your own address instead of the participants. For a safe try with real data. |
+
+---
+
+## Get the registrations out of BayernCollab
+
+1. Open the registration page in BayernCollab (you must be a form admin).
+2. Export the registrations as **Excel** or **CSV** (usually: form admin menu → *Export*).
+3. Export **all** entries. MentorMatch keeps only the current semester by itself.
+
+With the new registration page it is **one file** for mentors and mentees. With the old pages, there are two files (mentors, mentees) – drop both.
+
+Participants correct their data themselves: logged in with *Edit* on the registration page, otherwise by registering again with the same email. MentorMatch always uses the **last** registration.
 
 ---
 
 ## Main round (once per semester, after the registration deadline)
+
+![Load step](screenshot-import.png)
 
 1. Open `MentorMatch.html` and drop the export(s) into the window. The app chooses **Main round** by itself.
 2. Check the box at the top: it says *Main round*. If it warns that a round was already saved in this browser, you probably want a late round instead.
@@ -36,9 +82,13 @@ It is **one file**: `MentorMatch.html`. Double-click it. It opens in your browse
    - **📌** in the table pins a pair: it stays when you click *Re-optimize the rest*.
    - Every change shows a notice at the bottom with **Undo**.
    - Mentees without a mentor: click *Find a mentor ›*. Mentors without a mentee: click the name → *Give … a mentee*.
+   ![Matching step with "Needs a look"](screenshot-matching.png)
+
 6. **Continue to mails & result.** The page has two steps:
    - **① Send the mails** – download the Outlook package (see *Sending many mails* below). Check the line above it: the mails name the semester; if the app suggests another one, click *Use …*.
    - **② Save the result Excel** – put it into the team folder. A green tick shows the file name. If you change something afterwards, the app asks you to save again.
+
+   ![Mails & result](screenshot-mails.png)
 
 If you close the browser tab with a result that is not saved, the browser asks first.
 
@@ -145,4 +195,20 @@ In *Mails & result* or *Broadcast*, click **Test mode** and type your own addres
 2. Reload the page, choose **Late round**, click **Practice: demo exports with late registrations**, and drop the Excel from step 1.
 3. Five mentees and two mentors registered late. Try *… left the program* on a pair and look at the mails.
 
-**One person per semester runs the rounds.** If two people work in parallel with different Excel files, the memory splits.
+---
+
+## Questions
+
+**Does the app send mails by itself?** No. Outlook sends them, and only after you type SEND. Until then, all mails are drafts you can check.
+
+**Is any data uploaded?** No. The app reads the files only in your browser. The result Excel contains personal data – keep it in an approved team folder.
+
+**I use a Mac / no classic Outlook.** The Outlook package needs classic Outlook on Windows. On a Mac, use *Open* for each mail (fine up to about 50 mails) or the `.eml` drafts under *Other ways*.
+
+**A new version of MentorMatch came out.** Download the new `MentorMatch.html` from the [releases](https://github.com/simonzieger/mentormatch/releases) and use it instead of the old one. Your result Excels keep working. Your settings (templates, signature, logo) are kept by the browser; to be safe, click *Settings: save to a file* at the bottom of the page before you change, and *load from a file* afterwards.
+
+**I lost the newest result Excel.** Look in the team folder and ask your colleagues first. If it is really gone, load the newest file you still have. The app does not know the rounds after it: people matched then can be matched again and get mails again. So use **Test mode** first and compare with the sent mails in Outlook.
+
+**Somebody asks for another partner after the mails went out.** Talk to both people first. The app keeps pairs from earlier rounds on purpose: a pair ends only when somebody leaves the program. If one of them leaves, mark this with *… left the program* in the next late round; the partner then gets a new partner if possible.
+
+**Something is wrong in the app.** Write down what you did and what you saw (a screenshot helps), and send it to the person who looks after MentorMatch. Do not change the result Excel by hand.

@@ -4,16 +4,16 @@ Matching tool for the TUM CIT mentoring programs – **MINGA** (Informatics), **
 
 It reads the registration exports from BayernCollab (Confluence), matches international mentees with student mentors under fixed rules, and prepares every mail – for the main round, for any number of late rounds, and for broadcasts like get-together invitations.
 
-**The app is one HTML file.** Double-click `MentorMatch.html` – it runs in any browser on Windows or macOS. Nothing to install, no server, and personal data never leaves the browser.
+**The app is one HTML file.** Download `MentorMatch.html` from the [latest release](https://github.com/simonzieger/mentormatch/releases/latest) and double-click it – it runs in any browser on Windows or macOS. Nothing to install, no server, and personal data never leaves the browser.
 
 ![Matching view](docs/screenshot-matching.png)
 
 ## Documentation
 
-- **[User guide](docs/USER-GUIDE.md)** – how to run a main round, a late round and a broadcast. Also inside the app (*? Guide*).
+- **[User guide](docs/USER-GUIDE.md)** – **start here** if you run the programs: quick start, the semester at a glance, every step with pictures. A short version is inside the app (*? Guide*).
 - **[Documentation](docs/DOCUMENTATION.md)** – problem, process, rules, algorithm, memory format, mails, edge cases, development.
 - **[Registration page](docs/BAYERNCOLLAB-FORM.md)** – the new BayernCollab page: one form for mentors and mentees.
-- **[Form recommendations](docs/FORM-RECOMMENDATIONS.md)** – problems of the old forms.
+- **[Form recommendations](docs/FORM-RECOMMENDATIONS.md)** – background: the problems of the old two forms.
 - **[Development guide](docs/DEVELOPMENT.md)** – for developers: setup, architecture, rules that must not break, common changes, releases.
 
 ## Features
