@@ -54,7 +54,9 @@ const rows = (names, starred = []) =>
 // If a rule does not work, its panel simply stays visible – the form still works, only less guided.
 
 const anchor = (id) => macro("anchor", [param("", id)]);
-const panel = (id, title, body) => macro("panel", [param("title", title)], `<p>${anchor(id)}</p>${body}`);
+// TUM blue title bars; the body keeps the colours of the wiki theme (also dark mode).
+const panel = (id, title, body) =>
+  macro("panel", [param("title", title), param("titleBGColor", "#3070B3"), param("titleColor", "#FFFFFF"), param("borderColor", "#3070B3")], `<p>${anchor(id)}</p>${body}`);
 const sel = (id) => `.panel:has([id*='${id}'])`;
 const showWhen = (condition, watched, selectors) =>
   `<p>${macro("confiform-field-definition-rules", [
