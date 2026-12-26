@@ -18,6 +18,7 @@ import {
   type Mentor,
 } from "./index";
 
+import { shortageOf, withShortage, type Shortage } from "./types";
 let n = 0;
 function mentor(p: Partial<Mentor> = {}): Mentor {
   const id = p.id ?? `mentor${++n}@tum.de`;
@@ -378,5 +379,22 @@ describe("field from the study program", () => {
     }
     expect(FORM_PROGRAM_FIELD.get("msc computational science and engineering")).toBe("informatics");
     expect(FORM_PROGRAM_FIELD.get("msc microelectronics and chip design")).toBe("ece");
+  });
+});
+
+describe("one rule for too few mentors", () => {
+  const M = [mentor({ id: "info", capacity: 2 }), mentor({ id: "math", field: "mathematics" })];
+  const E = [mentee({ id: "a" }), mentee({ id: "b" })];
+  const used = (s: Shortage) => new Set(match({ mentors: M, mentees: E, config: withShortage(resolveConfig(), s) }).pairs.map((p) => p.mentorId)).size;
+  it("mixes first, gives a second mentee first, or never mixes", () => {
+    expect(used("mixFirst")).toBe(2);
+    expect(used("secondFirst")).toBe(1);
+    expect(used("neverMix")).toBe(1);
+    const onlyMath = (s: Shortage) => match({ mentors: [M[1]], mentees: [E[0]], config: withShortage(resolveConfig(), s) }).pairs.length;
+    expect([onlyMath("mixFirst"), onlyMath("secondFirst"), onlyMath("neverMix")]).toEqual([1, 1, 0]);
+  });
+  it("is stored and read back; the default is to mix first", () => {
+    expect(shortageOf(resolveConfig())).toBe("mixFirst");
+    for (const s of ["mixFirst", "secondFirst", "neverMix"] as Shortage[]) expect(shortageOf(withShortage(resolveConfig(), s))).toBe(s);
   });
 });

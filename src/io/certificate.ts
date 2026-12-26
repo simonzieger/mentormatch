@@ -311,14 +311,14 @@ export const certificateFileName = (firstName: string, lastName: string) =>
 // ---------------------------------------------------------------- mails
 
 
-/** Only mentors with a mentee get a certificate and the thank-you mail. */
+/** Only mentors who have a mentee, or had one who left the program, get a certificate and the thank-you mail. */
 export const certificateCandidates = (recipients: Recipient[]) =>
-  recipients.filter((r) => r.role === "mentor" && r.status !== "withdrawn" && r.partnerCount > 0);
+  recipients.filter((r) => r.role === "mentor" && r.status !== "withdrawn" && r.partnerCount + r.formerCount > 0);
 
 export function certificateInput(r: Recipient, mail: MailSettings, date: Date): CertificateInput {
   const program = mail.programs[r.field ?? "informatics"];
   return {
-    firstName: r.firstName, lastName: r.lastName, field: r.field, menteeCount: r.partnerCount,
+    firstName: r.firstName, lastName: r.lastName, field: r.field, menteeCount: r.partnerCount || r.formerCount,
     program: program.name, programEmail: program.email, semester: mail.semester, date,
   };
 }

@@ -27,6 +27,8 @@ export interface StatePerson {
   firstRound: number;
   status: Status;
   partners: string[];
+  /** Partners of saved pairs that ended because one of the two left the program. */
+  formerPartners: string[];
   informed: Informed;
   informedRound: number | null;
   withdrawnRound: number | null;
@@ -78,9 +80,11 @@ export const ROUNDS_SHEET = "Rounds";
 const STATUS_HEADERS = [
   "Email", "Role", "First name", "Last name", "Field", "Registered in", "Status",
   "Partner (email)", "Pair since", "Last informed about", "Informed in", "Withdrew in",
+  "Earlier partners (email)",
 ];
 const ROUNDS_HEADERS = ["Round", "Date", "Registrations from", "Semester", "New mentees", "New mentors", "New pairs", "Withdrawals"];
 const col = (r: Record<string, unknown>, header: string): unknown => r[header];
+const emails = (v: unknown) => clean(v).split(/[,;]\s*/).map((p) => p.trim().toLowerCase()).filter(Boolean);
 
 // ---------------------------------------------------------------- read
 
@@ -103,10 +107,11 @@ export function readState(data: ArrayBuffer): MatchState | null {
     const email = clean(col(r, "Email")).toLowerCase();
     if (!email) continue;
     const role: Role = /mentee/i.test(clean(col(r, "Role"))) ? "mentee" : "mentor";
-    const partners = clean(col(r, "Partner (email)")).split(/[,;]\s*/).map((p) => p.trim().toLowerCase()).filter(Boolean);
+    const partners = emails(col(r, "Partner (email)"));
     const status = parseName<Status>(STATUS_NAME, col(r, "Status"), "unmatched");
     people.set(`${role}:${email}`, {
       email, role, partners, status,
+      formerPartners: emails(col(r, "Earlier partners (email)")),
       firstName: clean(col(r, "First name")), lastName: clean(col(r, "Last name")), field: clean(col(r, "Field")),
       firstRound: parseRound(col(r, "Registered in")),
       informed: parseName<Informed>(INFORMED_NAME, col(r, "Last informed about"), ""),
@@ -359,7 +364,7 @@ export function nextState(
 ): MatchState {
   const r = ctx.roundIndex;
   const people = new Map<string, StatePerson>();
-  for (const [k, p] of prev?.people ?? []) people.set(k, { ...p, partners: [...p.partners] });
+  for (const [k, p] of prev?.people ?? []) people.set(k, { ...p, partners: [...p.partners], formerPartners: [...p.formerPartners] });
 
   const sincePrev = new Map((prev?.pairs ?? []).map((p) => [pairKey(p.mentorEmail, p.menteeEmail), p.since]));
   const statePairs: StatePair[] = pairs.map((p) => ({
@@ -397,12 +402,30 @@ export function nextState(
       firstRound: old?.firstRound ?? r,
       status: isWithdrawn ? "withdrawn" : partners.length ? "matched" : "unmatched",
       partners,
+      formerPartners: old?.formerPartners ?? [],
       informed: told.get(p.id) ?? old?.informed ?? "",
       informedRound: told.has(p.id) ? r : old?.informedRound ?? null,
       withdrawnRound: isWithdrawn ? old?.withdrawnRound ?? r : null,
     });
   }
-  // People who are no longer in the export and have no pair keep their old entry unchanged.
+  // People who are no longer in the export and have no pair keep their old entry, except if they left the
+  // program now or were taken back in.
+  const seen = new Set([...allMentors, ...allMentees].map((p) => stateKey(p.role, p.email)));
+  for (const [key, p] of people) {
+    const isWithdrawn = ctx.withdrawn.has(p.email);
+    if (seen.has(key) || isWithdrawn === (p.status === "withdrawn")) continue;
+    if (isWithdrawn) withdrawals++;
+    people.set(key, { ...p, partners: [], status: isWithdrawn ? "withdrawn" : "unmatched", withdrawnRound: isWithdrawn ? r : null });
+  }
+  // Pairs that ended now are remembered on both sides (certificates for mentors whose mentee left).
+  const remember = (role: Role, id: string, partner: string) => {
+    const p = people.get(stateKey(role, id));
+    if (p && !p.formerPartners.includes(partner)) p.formerPartners = [...p.formerPartners, partner];
+  };
+  for (const e of ctx.endedPairs) {
+    remember("mentor", e.mentorEmail, e.menteeEmail);
+    remember("mentee", e.menteeEmail, e.mentorEmail);
+  }
 
   const round: RoundInfo = {
     index: r,
@@ -438,6 +461,7 @@ export function stateRows(state: MatchState): { status: unknown[][]; rounds: unk
     INFORMED_NAME[p.informed],
     p.informedRound == null ? "" : roundLabel(p.informedRound),
     p.withdrawnRound == null ? "" : roundLabel(p.withdrawnRound),
+    p.formerPartners.join(", "),
   ]);
   const rounds = state.rounds.map((r) => [roundLabel(r.index), r.date, r.since ?? "", r.semester ?? "", r.newMentees, r.newMentors, r.newPairs, r.withdrawals]);
   return { status, rounds, statusHeaders: STATUS_HEADERS, roundHeaders: ROUNDS_HEADERS };
@@ -479,7 +503,7 @@ export function renameInState(state: MatchState, change: EmailChange): MatchStat
   const people = new Map<string, StatePerson>();
   for (const [k, p] of state.people) {
     if (k === stateKey(role, oldEmail)) people.set(stateKey(role, newEmail), { ...p, email: newEmail });
-    else people.set(k, { ...p, partners: p.partners.map(swap) });
+    else people.set(k, { ...p, partners: p.partners.map(swap), formerPartners: p.formerPartners.map(swap) });
   }
   const pairs = state.pairs.map((p) =>
     role === "mentor" ? { ...p, mentorEmail: swap(p.mentorEmail) } : { ...p, menteeEmail: swap(p.menteeEmail) },

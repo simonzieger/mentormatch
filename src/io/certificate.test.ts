@@ -23,18 +23,20 @@ const input = {
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 
 describe("certificate", () => {
-  it("is only for mentors who have a mentee", () => {
+  it("is only for mentors who have a mentee or had one", () => {
     const person = (email: string, more: Partial<Recipient>): Recipient => ({
-      email, role: "mentor", firstName: email, lastName: "", field: "informatics", status: "matched", partnerNames: "X", partnerCount: 1, firstRound: 0, ...more,
+      email, role: "mentor", firstName: email, lastName: "", field: "informatics", status: "matched", partnerNames: "X", partnerCount: 1, formerNames: "", formerCount: 0, firstRound: 0, ...more,
     });
     const list = [
       person("with", {}),
       person("three", { partnerCount: 3 }),
       person("without", { status: "unmatched", partnerCount: 0, partnerNames: "" }),
       person("left", { status: "withdrawn", partnerCount: 0, partnerNames: "" }),
+      person("had one", { status: "unmatched", partnerCount: 0, partnerNames: "", formerNames: "Y", formerCount: 1 }),
+      person("left later", { status: "withdrawn", partnerCount: 0, partnerNames: "", formerNames: "Y", formerCount: 1 }),
       person("mentee", { role: "mentee" }),
     ];
-    expect(certificateCandidates(list).map((r) => r.email)).toEqual(["with", "three"]);
+    expect(certificateCandidates(list).map((r) => r.email)).toEqual(["with", "three", "had one"]);
   });
   it("fills the generic text", () => {
     const t = certificateTexts(input, S);
@@ -74,7 +76,7 @@ describe("certificate", () => {
   });
 
   it("attaches the PDF to the mail, in .eml and in the Outlook package", async () => {
-    const r: Recipient = { email: "z@example.org", role: "mentor", firstName: "Zeynep", lastName: "Yılmaz", field: "mathematics", status: "matched", partnerNames: "A, B", partnerCount: 2, firstRound: 0 };
+    const r: Recipient = { email: "z@example.org", role: "mentor", firstName: "Zeynep", lastName: "Yılmaz", field: "mathematics", status: "matched", partnerNames: "A, B", partnerCount: 2, formerNames: "", formerCount: 0, firstRound: 0 };
     const pdf = await certificatePdf(input, S);
     const d = certificateDraft(r, DEFAULT_MAIL_SETTINGS, pdf);
     expect(d.attachments?.[0].name).toBe("Mentor certificate - Zeynep Yılmaz.pdf");

@@ -103,7 +103,7 @@ Participants correct their data themselves: logged in with *Edit* on the registr
 
    ![Mails](screenshot-mails.png)
 
-More in the matching: **Rules…** changes how the app matches. The menu with the three dots at the list has *Match again, keep pinned pairs* and *Remove all my changes*. The menu in the details has *Release this pair*: both stay in the program, and this pair is not suggested again.
+More in the matching: **Rules…** changes how the app matches. The most important one is *If there are too few mentors*: mix Mathematics and Informatics first (the default), give mentors a second mentee first, or never mix. The menu with the three dots at the list has *Match again, keep pinned pairs* and *Remove all my changes*. The menu in the details has *Release this pair*: both stay in the program, and this pair is not suggested again.
 
 If you close the browser tab with a result that is not saved, the browser asks first.
 
@@ -150,8 +150,9 @@ A person who is simply missing in the export is **not** treated as withdrawn. No
 ## Certificates for mentors (end of the semester)
 
 1. Choose **Certificates** and drop the **newest result Excel**.
-2. Only mentors with a mentee get a certificate and the thank-you mail. All of them are ticked. For single mentors, choose *Single ones* and tick them; the search finds a name.
-   - The newest result Excel counts. A mentor whose mentee left the program and who got no new mentee is not in the list.
+2. Only mentors who have a mentee, or had one who left the program, get a certificate and the thank-you mail. All of them are ticked. For single mentors, choose *Single ones* and tick them; the search finds a name.
+   - The newest result Excel counts. Under each name you see the mentees; *left the program* means that this mentee stopped. Untick the mentor if the two never met.
+   - Not in the list: mentors who never had a mentee, and mentors who left the program themselves.
 3. Type the signer's name, check the function and place, and choose the **signature as a PNG** (transparent or white background). Optional: the **logo** of your school (PNG or JPG) – it appears top right.
 4. The certificate is shown at the right and follows your changes. Click a name to see that person's certificate. *Mail* shows the mail: a short thank-you, one mail for each mentor.
 5. If the app asks *Is this the right semester?*, correct it. Then download the **Outlook package** – each draft has the mentor's PDF attached. Check, then type SEND.

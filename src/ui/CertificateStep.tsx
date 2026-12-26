@@ -52,6 +52,9 @@ type Who = "all" | "none";
 const dataUrlBytes = (url: string) => Uint8Array.from(atob(url.split(",")[1] ?? ""), (c) => c.charCodeAt(0));
 const val = (e: Event) => (e.target as HTMLInputElement).value;
 
+const menteesOf = (r: Recipient) =>
+  r.partnerCount ? `${r.partnerCount > 1 ? "mentees" : "mentee"} ${r.partnerNames}` : `${r.formerCount > 1 ? "mentees" : "mentee"} ${r.formerNames} left the program`;
+
 export function CertificateStep(p: Props) {
   const mentors = useMemo(() => certificateCandidates(p.recipients), [p.recipients]);
   // Default: all of them. Single mentors can be ticked by hand.
@@ -163,7 +166,7 @@ export function CertificateStep(p: Props) {
             end={<span class="recipients"><b>{selected.length}</b> {selected.length === 1 ? "mentor" : "mentors"}</span>}
             foot={
               "Each of them gets a separate mail with a short thank-you and the certificate as a PDF." +
-              (without > 0 ? ` ${without} ${without === 1 ? "mentor has" : "mentors have"} no mentee and ${without === 1 ? "gets" : "get"} neither.` : "")
+              (without > 0 ? ` ${without} ${without === 1 ? "mentor" : "mentors"} never had a mentee and ${without === 1 ? "gets" : "get"} neither.` : "")
             }
           >
             <div class="row tools">
@@ -172,7 +175,7 @@ export function CertificateStep(p: Props) {
                 value={who}
                 onChange={(w) => w && pick(w)}
                 options={[
-                  { value: "all", label: "All with a mentee", count: mentors.length },
+                  { value: "all", label: "All", count: mentors.length },
                   { value: "none", label: "Single ones" },
                 ]}
               />
@@ -182,13 +185,13 @@ export function CertificateStep(p: Props) {
               </label>
             </div>
             <ul class="mails cert-list">
-              {!shown.length && <li class="muted">{q ? "Nobody has this name." : "No mentor in this file has a mentee."}</li>}
+              {!shown.length && <li class="muted">{q ? "Nobody has this name." : "No mentor in this file has or had a mentee."}</li>}
               {shown.map((r) => (
                 <li class={cls(!chosen.has(r.email) && "off", sample?.email === r.email && "selected")}>
                   <label class="tick"><input type="checkbox" aria-label={`${r.firstName} ${r.lastName}`} checked={chosen.has(r.email)} onChange={() => toggle(r.email)} /></label>
                   <button class="mail-main" title="Show this certificate" onClick={() => setPreviewOf(r.email)}>
                     <span class="name">{r.firstName} {r.lastName}</span>
-                    <span class="sub">{r.field ? FIELD_NAME[r.field as Field] : "–"}, {r.partnerCount > 1 ? "mentees" : "mentee"} {r.partnerNames}</span>
+                    <span class="sub">{r.field ? FIELD_NAME[r.field as Field] : "–"}, {menteesOf(r)}</span>
                   </button>
                 </li>
               ))}

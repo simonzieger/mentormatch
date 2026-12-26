@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx-js-style";
 import { pairKey } from "../engine/match";
+import { recipientsFromState } from "./broadcast";
 import { DEFAULT_WEIGHTS, type Field, type Mentee, type Mentor } from "../engine/types";
 import { buildWorkbook, workbookBytes } from "./exporter";
 import { emailChangeCandidates, matchRound, nextState, planMails, readState, renameInState, type MatchState } from "./rounds";
@@ -69,6 +70,27 @@ describe("rounds: main round and late registrations", () => {
     const late = round(main.state, [...M, mentor("m4", { hobbies: ["dancing"] })], [...E, mentee("late1", { hobbies: ["dancing"] })]);
     expect(late.mails.newPairs.map((p) => p.menteeId)).toEqual([waiting.id]);
     expect(late.mails.unmatchedMenteeIds).toEqual(["late1"]); // the late mentee gets the "for now no mentor" mail
+  });
+
+  it("remembers earlier partners when somebody leaves, over several rounds", () => {
+    const main = round(null, [mentor("m1")], [mentee("e1")]);
+    const late = round(main.state, [mentor("m1")], [mentee("e1")], ["e1"]);
+    expect(late.state.people.get("mentor:m1")).toMatchObject({ status: "unmatched", partners: [], formerPartners: ["e1"] });
+    expect(late.state.people.get("mentee:e1")).toMatchObject({ status: "withdrawn", formerPartners: ["m1"] });
+    // the next round keeps it, also with a new mentee
+    const next = round(late.state, [mentor("m1")], [mentee("e1"), mentee("e2")]);
+    expect(next.state.people.get("mentor:m1")).toMatchObject({ partners: ["e2"], formerPartners: ["e1"] });
+    const m1 = recipientsFromState(late.state).find((x) => x.role === "mentor")!;
+    expect(m1).toMatchObject({ partnerCount: 0, formerCount: 1, formerNames: "e1 E" });
+  });
+
+  it("somebody who leaves and is missing in the new export: the pair does not come back", () => {
+    const main = round(null, [mentor("m1")], [mentee("e1")]);
+    const late = round(main.state, [mentor("m1")], [], ["e1"]);
+    expect(late.state.people.get("mentee:e1")).toMatchObject({ status: "withdrawn", withdrawnRound: 1, partners: [] });
+    expect(late.state.pairs).toEqual([]);
+    expect(late.state.rounds[1].withdrawals).toBe(1);
+    expect(round(late.state, [mentor("m1")], []).pairs).toEqual([]);
   });
 
   it("several late rounds: the earlier late registrant goes first", () => {

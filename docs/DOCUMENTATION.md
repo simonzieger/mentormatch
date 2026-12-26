@@ -133,7 +133,7 @@ When places are short, the app decides in this order. A higher rule always wins 
 2. **Registration priority:** on-time mentees before late ones; earlier late rounds before newer ones.
 3. **Fewest extra mentees:** a mentor gets a 2nd mentee only if nothing else works. Two mentors with two mentees each come before one mentor with three.
 4. **Fewest cross-field matches** (Math ↔ Informatics).
-   Rules 3 and 4 can be swapped in the app (“If places are short, first …”). Default: a cross-field match comes before a 2nd mentee.
+   The app has one setting for rules 3 and 4, *Rules… › If there are too few mentors*: mix the fields first, then 2nd mentees (default); 2nd mentees first, then mix; or never mix.
 5. **Mentor waiting time:** mentors from earlier rounds get new mentees before new mentors.
 6. **Best total score** (see 5.3).
 
@@ -198,7 +198,9 @@ The engine (`src/engine/`) is a dependency-free TypeScript library and can be us
 | **Rounds** | **memory:** one row per round |
 | Settings | rules and weights used |
 
-**Status** columns: Email · Role · First name · Last name · Field · Registered in · Status (matched / no match / withdrawn) · Partner (email) · Pair since · Last informed about (Match / No match / Partner withdrew) · Informed in · Withdrew in.
+**Status** columns: Email · Role · First name · Last name · Field · Registered in · Status (matched / no match / withdrawn) · Partner (email) · Pair since · Last informed about (Match / No match / Partner withdrew) · Informed in · Withdrew in · Earlier partners (email).
+
+*Earlier partners* are partners of a saved pair that ended because one of the two left the program. The certificates need them: a mentor whose mentee left still gets one.
 
 **Rounds** columns: Round · Date · Registrations from · Semester · New mentees · New mentors · New pairs · Withdrawals.
 

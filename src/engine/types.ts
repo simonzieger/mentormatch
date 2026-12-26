@@ -80,6 +80,21 @@ export interface Weights {
  *  - "crossFieldFirst": a Mathematics <-> Informatics match before any mentor gets a 2nd mentee
  *  - "secondMenteeFirst": a 2nd mentee for a same-field mentor before a cross-field match
  */
+/** What happens if there are too few mentors: one rule in the app, stored as `crossFieldPairs` and `fallbackOrder`. */
+export type Shortage = "mixFirst" | "secondFirst" | "neverMix";
+export const shortageOf = (c: MatchConfig): Shortage =>
+  !c.crossFieldPairs.length ? "neverMix" : c.fallbackOrder === "secondMenteeFirst" ? "secondFirst" : "mixFirst";
+export const withShortage = (c: MatchConfig, s: Shortage): MatchConfig => ({
+  ...c,
+  crossFieldPairs: s === "neverMix" ? [] : [["informatics", "mathematics"]],
+  fallbackOrder: s === "secondFirst" ? "secondMenteeFirst" : "crossFieldFirst",
+});
+export const SHORTAGE_TEXT: Record<Shortage, string> = {
+  mixFirst: "Mix Mathematics and Informatics first, then second mentees",
+  secondFirst: "Second mentees first, then mix Mathematics and Informatics",
+  neverMix: "Only second mentees, never mix",
+};
+
 export type FallbackOrder = "crossFieldFirst" | "secondMenteeFirst";
 
 export interface MatchConfig {

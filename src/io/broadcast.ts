@@ -18,6 +18,9 @@ export interface Recipient {
   /** Names of the current partners ("Anna Huber, Wei Li"). */
   partnerNames: string;
   partnerCount: number;
+  /** Partners of earlier pairs that ended because somebody left. */
+  formerNames: string;
+  formerCount: number;
   firstRound: number;
 }
 
@@ -27,10 +30,12 @@ export function recipientsFromState(state: MatchState): Recipient[] {
   return [...state.people.values()]
     .map((p) => {
       const partnerRole = p.role === "mentor" ? "mentee" : "mentor";
-      const names = p.partners.map((e) => {
+      const nameOf = (e: string) => {
         const x = byEmail.get(`${partnerRole}:${e}`);
         return x ? `${x.firstName} ${x.lastName}`.trim() : e;
-      });
+      };
+      const names = p.partners.map(nameOf);
+      const former = p.formerPartners.filter((e) => !p.partners.includes(e)).map(nameOf);
       return {
         email: p.email,
         role: p.role,
@@ -40,6 +45,8 @@ export function recipientsFromState(state: MatchState): Recipient[] {
         status: p.status,
         partnerNames: names.join(", "),
         partnerCount: names.length,
+        formerNames: former.join(", "),
+        formerCount: former.length,
         firstRound: p.firstRound,
       };
     })

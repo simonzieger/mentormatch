@@ -2,7 +2,7 @@
 import * as XLSX from "xlsx-js-style";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import { FIELD_PROGRAM } from "../engine/normalize";
-import type { MatchConfig, Mentee, Mentor, Pair, UnmatchedMentee, UnmatchedMentor } from "../engine/types";
+import { SHORTAGE_TEXT, shortageOf, type MatchConfig, type Mentee, type Mentor, type Pair, type UnmatchedMentee, type UnmatchedMentor } from "../engine/types";
 import { blockerText, fieldName, fullName, isWarning, reasonText, shared, unmatchedMentorText, unmatchedText } from "./format";
 import { ROUNDS_SHEET, STATUS_SHEET, lastMailText, roundLabel, stateKey, stateRows, type MatchState } from "./rounds";
 import { pairKey } from "../engine/match";
@@ -133,8 +133,7 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
       ["Round", roundLabel(round)],
       ["Created on", new Date()],
       ["Registrations from", input.since ?? "all"],
-      ["Math↔Informatics allowed", input.config.crossFieldPairs.length ? "yes, only if necessary" : "no"],
-      ["If necessary, first", input.config.fallbackOrder === "secondMenteeFirst" ? "2nd mentee, then other field" : "other field, then 2nd mentee"],
+      ["If there are too few mentors", SHORTAGE_TEXT[shortageOf(input.config)]],
       ["Same gender as a hard rule", input.config.sameGenderHard ? "yes" : "no"],
       ["Max. mentees per mentor", input.config.maxMenteesPerMentor ?? "as given by the mentor"],
       ...Object.entries(w).map(([k, v]) => [`Weight ${k}`, v] as Row),
@@ -153,7 +152,7 @@ export function buildWorkbook(input: ExportInput): XLSX.WorkBook {
   XLSX.utils.book_append_sheet(wb, mentorsOpen, "Mentors without match");
   XLSX.utils.book_append_sheet(wb, mentorSheet, "Mentor places");
   const st = stateRows(input.state);
-  XLSX.utils.book_append_sheet(wb, sheet(st.statusHeaders, st.status as Row[], [30, 9, 14, 16, 12, 14, 13, 40, 13, 18, 14, 14]), STATUS_SHEET);
+  XLSX.utils.book_append_sheet(wb, sheet(st.statusHeaders, st.status as Row[], [30, 9, 14, 16, 12, 14, 13, 40, 13, 18, 14, 14, 30]), STATUS_SHEET);
   XLSX.utils.book_append_sheet(wb, sheet(st.roundHeaders, st.rounds as Row[], [14, 12, 15, 22, 13, 14, 12, 11]), ROUNDS_SHEET);
   XLSX.utils.book_append_sheet(wb, settings, "Settings");
   return wb;

@@ -1,6 +1,6 @@
 /** Rules and weights of the matching. Every change applies at once; pinned pairs stay. */
 import { useState } from "preact/hooks";
-import { DEFAULT_CONFIG, DEFAULT_WEIGHTS, type MatchConfig, type Weights } from "../engine/types";
+import { DEFAULT_CONFIG, DEFAULT_WEIGHTS, SHORTAGE_TEXT, shortageOf, withShortage, type MatchConfig, type Shortage, type Weights } from "../engine/types";
 import { Group, Row, Sheet, Switch } from "./kit";
 
 const WEIGHT_LABELS: [keyof Weights, string, string][] = [
@@ -14,6 +14,12 @@ const WEIGHT_LABELS: [keyof Weights, string, string][] = [
   ["sameLevel", "Same level (Bachelor or Master)", ""],
   ["availability", "Mentor arrives after the mentee", "Minus, full from 30 days."],
   ["ageGap", "Large age gap", "Minus from 5 years, full from 10 years."],
+];
+
+const SHORTAGE: [Shortage, string, string][] = [
+  ["mixFirst", SHORTAGE_TEXT.mixFirst, "More mentors take part, and each has fewer mentees."],
+  ["secondFirst", SHORTAGE_TEXT.secondFirst, "More pairs stay in the same field, but some mentors have more mentees."],
+  ["neverMix", SHORTAGE_TEXT.neverMix, "Every pair has the same field. More mentees can stay without a mentor."],
 ];
 
 export function RulesSheet({ config, onConfig, onClose }: { config: MatchConfig; onConfig: (c: MatchConfig) => void; onClose: () => void }) {
@@ -43,17 +49,22 @@ export function RulesSheet({ config, onConfig, onClose }: { config: MatchConfig;
       }
     >
       <p class="muted">A change recalculates the matching at once. Pinned pairs stay.</p>
-      <Group foot="ECE is always matched only with ECE.">
-        <Row label title="Mathematics with Informatics" sub="Only if there is no free partner in the same field.">
-          <Switch
-            on={config.crossFieldPairs.length > 0}
-            onChange={(v) => onConfig({ ...config, crossFieldPairs: v ? [["informatics", "mathematics"]] : [] })}
-          />
-        </Row>
+      <Group title="If there are too few mentors" foot="Both happen only if no mentor in the same field is free. ECE is always matched only with ECE.">
+        {SHORTAGE.map(([k, title, sub]) => (
+          <label class="row" key={k}>
+            <input type="radio" name="shortage" checked={shortageOf(config) === k} onChange={() => onConfig(withShortage(config, k))} />
+            <span class="row-text">
+              <span class="row-title">{title}</span>
+              <span class="row-sub">{sub}</span>
+            </span>
+          </label>
+        ))}
+      </Group>
+      <Group title="For every pair">
         <Row label title="Same gender is a must if somebody wishes it" sub="Then some people can stay without a match.">
           <Switch on={config.sameGenderHard} onChange={(v) => onConfig({ ...config, sameGenderHard: v })} />
         </Row>
-        <Row label title="Mentees per mentor" sub="More than one only if there are too few mentors.">
+        <Row label title="Mentees per mentor" sub="A mentor gets a second mentee only if necessary.">
           <select
             value={String(config.maxMenteesPerMentor ?? "")}
             onChange={(e) => {
@@ -64,15 +75,6 @@ export function RulesSheet({ config, onConfig, onClose }: { config: MatchConfig;
             <option value="">As many as the mentor offers</option>
             <option value="2">At most 2</option>
             <option value="1">At most 1</option>
-          </select>
-        </Row>
-        <Row label title="If there are too few mentors, first">
-          <select
-            value={config.fallbackOrder}
-            onChange={(e) => onConfig({ ...config, fallbackOrder: (e.target as HTMLSelectElement).value as MatchConfig["fallbackOrder"] })}
-          >
-            <option value="crossFieldFirst">Combine Mathematics and Informatics</option>
-            <option value="secondMenteeFirst">Give mentors a second mentee</option>
           </select>
         </Row>
       </Group>
