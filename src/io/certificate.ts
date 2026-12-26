@@ -311,9 +311,9 @@ export const certificateFileName = (firstName: string, lastName: string) =>
 // ---------------------------------------------------------------- mails
 
 
-/** Mentors who can get a certificate: everybody with a mentee now. Others can be added by hand. */
-export const certificateCandidates = (recipients: Recipient[]) => recipients.filter((r) => r.role === "mentor");
-export const hasMentee = (r: Recipient) => r.partnerCount > 0;
+/** Only mentors with a mentee get a certificate and the thank-you mail. */
+export const certificateCandidates = (recipients: Recipient[]) =>
+  recipients.filter((r) => r.role === "mentor" && r.status !== "withdrawn" && r.partnerCount > 0);
 
 export function certificateInput(r: Recipient, mail: MailSettings, date: Date): CertificateInput {
   const program = mail.programs[r.field ?? "informatics"];

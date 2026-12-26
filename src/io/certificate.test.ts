@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { strFromU8, unzipSync } from "fflate";
 import { PDFDocument } from "pdf-lib";
 import {
+  certificateCandidates,
   DEFAULT_CERTIFICATE_SETTINGS as S,
   certificateDraft,
   certificatePdf,
@@ -22,6 +23,19 @@ const input = {
 const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
 
 describe("certificate", () => {
+  it("is only for mentors who have a mentee", () => {
+    const person = (email: string, more: Partial<Recipient>): Recipient => ({
+      email, role: "mentor", firstName: email, lastName: "", field: "informatics", status: "matched", partnerNames: "X", partnerCount: 1, firstRound: 0, ...more,
+    });
+    const list = [
+      person("with", {}),
+      person("three", { partnerCount: 3 }),
+      person("without", { status: "unmatched", partnerCount: 0, partnerNames: "" }),
+      person("left", { status: "withdrawn", partnerCount: 0, partnerNames: "" }),
+      person("mentee", { role: "mentee" }),
+    ];
+    expect(certificateCandidates(list).map((r) => r.email)).toEqual(["with", "three"]);
+  });
   it("fills the generic text", () => {
     const t = certificateTexts(input, S);
     expect(t.title).toBe("Mentor Certificate for Zeynep Yılmaz");

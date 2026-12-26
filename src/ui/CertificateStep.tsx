@@ -9,11 +9,11 @@ import type { Field } from "../engine/types";
 import type { Recipient } from "../io/broadcast";
 import {
   DEFAULT_CERTIFICATE_SETTINGS,
+  certificateCandidates,
   certificateDraft,
   certificateInput,
   certificateFileName,
   certificatePdf,
-  hasMentee,
   type CertificateSettings,
 } from "../io/certificate";
 import { emlZip, toTestAddress, type Draft, type MailSettings } from "../io/email";
@@ -47,15 +47,15 @@ interface Props {
 }
 type Way = "outlook" | "single" | "eml" | "pdf";
 /** Who is ticked at once. Every tick can be changed afterwards. */
-type Who = "matched" | "all" | "none";
+type Who = "all" | "none";
 
 const dataUrlBytes = (url: string) => Uint8Array.from(atob(url.split(",")[1] ?? ""), (c) => c.charCodeAt(0));
 const val = (e: Event) => (e.target as HTMLInputElement).value;
 
 export function CertificateStep(p: Props) {
-  const mentors = useMemo(() => p.recipients.filter((r) => r.role === "mentor" && r.status !== "withdrawn"), [p.recipients]);
-  // Default: every mentor who has a mentee now. Others can be ticked by hand.
-  const [chosen, setChosen] = useState<Set<string>>(() => new Set(mentors.filter(hasMentee).map((r) => r.email)));
+  const mentors = useMemo(() => certificateCandidates(p.recipients), [p.recipients]);
+  // Default: all of them. Single mentors can be ticked by hand.
+  const [chosen, setChosen] = useState<Set<string>>(() => new Set(mentors.map((r) => r.email)));
   const [query, setQuery] = useState("");
   const [face, setFace] = useState<"cert" | "mail">("cert");
   const [busy, setBusy] = useState("");
@@ -65,15 +65,13 @@ export function CertificateStep(p: Props) {
   const [previewOf, setPreviewOf] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
 
-  const matched = mentors.filter(hasMentee);
-  // Mentors without a mentee stand at the end of the list.
+  const without = p.recipients.filter((r) => r.role === "mentor" && r.status !== "withdrawn").length - mentors.length;
   const q = query.trim().toLowerCase();
-  const shown = [...matched, ...mentors.filter((r) => !hasMentee(r))].filter((r) => `${r.firstName} ${r.lastName} ${r.email}`.toLowerCase().includes(q));
-  const pick = (w: Who) => setChosen(new Set((w === "none" ? [] : w === "all" ? mentors : matched).map((r) => r.email)));
+  const shown = mentors.filter((r) => `${r.firstName} ${r.lastName} ${r.email}`.toLowerCase().includes(q));
+  const pick = (w: Who) => setChosen(new Set(w === "all" ? mentors.map((r) => r.email) : []));
   const selected = mentors.filter((r) => chosen.has(r.email));
-  const noMentee = selected.filter((r) => !hasMentee(r)).length;
-  // Which of the three quick choices fits the ticks; none of them after ticking by hand.
-  const who: Who | "" = !selected.length ? "none" : selected.length === mentors.length ? "all" : selected.length === matched.length && !noMentee ? "matched" : "";
+  // Which quick choice fits the ticks; none of them after ticking by hand.
+  const who: Who | "" = !selected.length ? "none" : selected.length === mentors.length ? "all" : "";
   const s = p.settings;
   const set = (patch: Partial<CertificateSettings>) => p.onSettings({ ...s, ...patch });
   const toggle = (email: string) => {
@@ -163,7 +161,10 @@ export function CertificateStep(p: Props) {
           <Group
             title="Who gets one?" step={1} done={selected.length > 0}
             end={<span class="recipients"><b>{selected.length}</b> {selected.length === 1 ? "mentor" : "mentors"}</span>}
-            foot="Every mentor gets a separate mail with a short thank-you and the certificate as a PDF."
+            foot={
+              "Each of them gets a separate mail with a short thank-you and the certificate as a PDF." +
+              (without > 0 ? ` ${without} ${without === 1 ? "mentor has" : "mentors have"} no mentee and ${without === 1 ? "gets" : "get"} neither.` : "")
+            }
           >
             <div class="row tools">
               <Segmented<Who | "">
@@ -171,8 +172,7 @@ export function CertificateStep(p: Props) {
                 value={who}
                 onChange={(w) => w && pick(w)}
                 options={[
-                  { value: "matched", label: "With a mentee", count: matched.length },
-                  { value: "all", label: "All mentors", count: mentors.length },
+                  { value: "all", label: "All with a mentee", count: mentors.length },
                   { value: "none", label: "Single ones" },
                 ]}
               />
@@ -182,25 +182,17 @@ export function CertificateStep(p: Props) {
               </label>
             </div>
             <ul class="mails cert-list">
-              {!shown.length && <li class="muted">{q ? "Nobody has this name." : "No mentors in this file."}</li>}
+              {!shown.length && <li class="muted">{q ? "Nobody has this name." : "No mentor in this file has a mentee."}</li>}
               {shown.map((r) => (
                 <li class={cls(!chosen.has(r.email) && "off", sample?.email === r.email && "selected")}>
                   <label class="tick"><input type="checkbox" aria-label={`${r.firstName} ${r.lastName}`} checked={chosen.has(r.email)} onChange={() => toggle(r.email)} /></label>
                   <button class="mail-main" title="Show this certificate" onClick={() => setPreviewOf(r.email)}>
                     <span class="name">{r.firstName} {r.lastName}</span>
-                    <span class="sub">{r.field ? FIELD_NAME[r.field as Field] : "–"}, {r.partnerCount ? `${r.partnerCount > 1 ? "mentees" : "mentee"} ${r.partnerNames}` : "no mentee now"}</span>
+                    <span class="sub">{r.field ? FIELD_NAME[r.field as Field] : "–"}, {r.partnerCount > 1 ? "mentees" : "mentee"} {r.partnerNames}</span>
                   </button>
                 </li>
               ))}
             </ul>
-            {noMentee > 0 && (
-              <div class="row column">
-                <Note tone="warn">
-                  {noMentee === 1 ? "One ticked mentor has" : `${noMentee} ticked mentors have`} no mentee now. The certificate still says that the person supported an
-                  international student. That is right if the mentee left later. Otherwise untick {noMentee === 1 ? "this mentor" : "these mentors"}.
-                </Note>
-              </div>
-            )}
           </Group>
 
           <Group title="Who signs?" step={2} done={!missing.length} foot="Everything here stays in this browser for the next semester.">

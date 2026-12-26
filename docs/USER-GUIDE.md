@@ -150,8 +150,8 @@ A person who is simply missing in the export is **not** treated as withdrawn. No
 ## Certificates for mentors (end of the semester)
 
 1. Choose **Certificates** and drop the **newest result Excel**.
-2. Choose who gets a certificate: *With a mentee* (the default), *All mentors*, or *Single ones* (then tick them; the search finds a name). You can change every tick.
-   - The certificate says that the person supported an international student. The app warns if a ticked mentor has no mentee.
+2. Only mentors with a mentee get a certificate and the thank-you mail. All of them are ticked. For single mentors, choose *Single ones* and tick them; the search finds a name.
+   - The newest result Excel counts. A mentor whose mentee left the program and who got no new mentee is not in the list.
 3. Type the signer's name, check the function and place, and choose the **signature as a PNG** (transparent or white background). Optional: the **logo** of your school (PNG or JPG) – it appears top right.
 4. The certificate is shown at the right and follows your changes. Click a name to see that person's certificate. *Mail* shows the mail: a short thank-you, one mail for each mentor.
 5. If the app asks *Is this the right semester?*, correct it. Then download the **Outlook package** – each draft has the mentor's PDF attached. Check, then type SEND.

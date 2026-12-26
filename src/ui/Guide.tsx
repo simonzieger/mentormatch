@@ -67,7 +67,7 @@ export function Guide({ topic, onClose }: { topic: Topic; onClose: () => void })
           <>
             <ol>
               <li>Choose <b>Certificates</b> and drop the newest result Excel.</li>
-              <li>Choose who gets one: mentors with a mentee, all mentors, or single ones. Click a name to see the certificate and the mail.</li>
+              <li>All mentors with a mentee are ticked. Untick a name, or choose <b>Single ones</b>. Click a name to see the certificate and the mail.</li>
               <li>Enter the name of the signer and choose the signature (PNG).</li>
               <li>Optional: a digital signature with your certificate file (.p12). PDF readers then show who signed.</li>
               <li>Send. Every mentor gets a separate mail with a short thank-you and the PDF. On a Mac, choose <b>One by one</b> and drag the PDF into each mail.</li>
