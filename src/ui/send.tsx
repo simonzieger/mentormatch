@@ -1,7 +1,8 @@
 /** Parts that every sending screen shares: Outlook steps, list of mails, test mode, semester check, text editor. */
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, RefObject } from "preact";
 import { useRef, useState } from "preact/hooks";
 import {
+  templateProblems,
   DEFAULT_MAIL_SETTINGS,
   MAILTO_SAFE_LENGTH,
   PLACEHOLDERS,
@@ -118,7 +119,7 @@ export function MailList({ drafts, onAllDone }: { drafts: Draft[]; onAllDone?: (
           const url = mailtoUrl(d, sep);
           return (
             <li class={cls(done.has(d.id) && "done", open === d.id && "open")}>
-              <input type="checkbox" checked={done.has(d.id)} onChange={(e) => mark(d.id, (e.target as HTMLInputElement).checked)} aria-label="Done" title="Done" />
+              <label class="tick" title="Done"><input type="checkbox" checked={done.has(d.id)} onChange={(e) => mark(d.id, (e.target as HTMLInputElement).checked)} aria-label={`Done: ${d.title}`} /></label>
               <button class="mail-main" aria-expanded={open === d.id} onClick={() => setOpen(open === d.id ? null : d.id)}>
                 <span class="name">{d.title.replace(" ↔ ", " and ")}</span>
                 <span class="sub">{d.to.join(", ")}</span>
@@ -174,6 +175,32 @@ const fieldLabel = (key: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 
+/** Text box that marks the fields in colour, so the sentences around them are easy to read. */
+export function FieldText({ value, onInput, rows, area }: { value: string; onInput: (v: string) => void; rows: number; area?: RefObject<HTMLTextAreaElement | null> }) {
+  const back = useRef<HTMLSpanElement>(null);
+  // The coloured copy lies behind the text box and scrolls with it.
+  return (
+    <span class="field-text">
+      <span class="field-marks" ref={back} aria-hidden="true">
+        {value.split(/(\{\{[^{}]*\}\})/).map((x, i) => (i % 2 ? <mark class={/^\{\{[#^/]/.test(x) ? "part" : undefined}>{x}</mark> : x))}
+        {"\n"}
+      </span>
+      <textarea
+        ref={area} rows={rows} value={value}
+        onInput={(e) => onInput((e.target as HTMLTextAreaElement).value)}
+        onScroll={(e) => { back.current!.scrollTop = (e.target as HTMLTextAreaElement).scrollTop; }}
+      />
+    </span>
+  );
+}
+
+/** Says at once if a field has a typing error. Otherwise the mail would have a gap there. */
+export function TemplateWarning({ text, known }: { text: string; known: string[] }) {
+  const wrong = templateProblems(text, known);
+  if (!wrong.length) return null;
+  return <Note tone="warn">Please check the fields: {wrong.join("; ")}. Choose fields with “Insert a field…”.</Note>;
+}
+
 /** Subject and text of one kind of mail, with fields that are filled in for each person. */
 export function TemplateEditor(p: { kind: TemplateKind; mail: MailSettings; onMail: (m: MailSettings) => void; rows?: number; help?: ComponentChildren }) {
   const t = p.mail.templates[p.kind];
@@ -196,7 +223,8 @@ export function TemplateEditor(p: { kind: TemplateKind; mail: MailSettings; onMa
   return (
     <div class="editor">
       <label class="field">Subject<input value={t.subject} onInput={(e) => set({ subject: (e.target as HTMLInputElement).value })} /></label>
-      <label class="field">Text<textarea ref={area} rows={p.rows ?? 14} value={t.body} onInput={(e) => set({ body: (e.target as HTMLTextAreaElement).value })} /></label>
+      <label class="field">Text<FieldText area={area} rows={p.rows ?? 14} value={t.body} onInput={(body) => set({ body })} /></label>
+      <TemplateWarning text={`${t.subject}\n${t.body}`} known={PLACEHOLDERS[p.kind]} />
       <div class="editor-tools">
         <select
           aria-label="Insert a field"

@@ -21,9 +21,10 @@ The app also has a short guide inside: click **Guide** at the top right. It open
 ![Start screen](screenshot-start.png)
 
 - **Start screen:** choose one of four tasks. The app then asks only for the files this task needs.
-- **Bar at the top:** it shows the steps. The blue button at the right is always the next step. A click on *MentorMatch* goes back to the start screen; your work stays open.
+- **Bar at the top:** it shows the steps. The button at the right is always the next step. It turns blue when this page is finished. A click on *MentorMatch* goes back to the start screen; your work stays open.
 - **Menu with three dots:** more actions. The one in the bar saves and loads your settings.
-- **Undo:** in the matching you can take back every change (arrow button, or Ctrl/⌘ + Z).
+- **Undo:** in the matching you can take back every change (arrow button, or Ctrl/⌘ + Z). *Redo* is in the menu beside it (or Ctrl/⌘ + Shift + Z).
+- **Keyboard:** everything works without a mouse. In the review, *Return* keeps the pair and opens the next one. The arrow keys move through the list.
 - The app is light or dark, like your computer.
 
 ---
@@ -98,7 +99,7 @@ Participants correct their data themselves: logged in with *Edit* on the registr
 7. **Continue to mails.** The page has three parts:
    - **Check the mails** – which mails go out, the semester in the text, the texts and the sender, and the test mode.
    - **Send the mails** – with the Outlook package (see *Sending many mails* below) or one by one.
-   - **Save the result** – click **Save result Excel** and put the file into the team folder. If you change something afterwards, the app asks you to save again. Then click **Finish**.
+   - **Save the result** – click **Save result Excel** and put the file into the team folder. If you change something afterwards, the app asks you to save again. Then click **Done**.
 
    ![Mails](screenshot-mails.png)
 
@@ -191,6 +192,7 @@ No classic Outlook? Choose **One by one** and use *Open* for each mail (fine up 
 | *Hobbies cannot be compared* | Only with the old mentor page: it exports hobby IDs. The new registration page does not have this problem. |
 | A mail bounces | Correct the address in BayernCollab. In the next late round, click *Same person, use the new address*. |
 | *Is this the right semester?* | The mail text names another semester than the data. Click *Change to …*, or type it under *Edit texts…* › *Sender*. |
+| *Please check the fields* | A field in the text has a typing error, so the mail would have a gap. Delete it and choose the field again with *Insert a field…*. |
 | *All fitting mentors are full* | Nobody has a free place. You can still choose a mentor, but ask this person first. |
 | *Is this really a new semester?* | A round was already saved in this browser. For new registrations, choose *Late round* and drop the newest result Excel. |
 | *… does not look like a registration export* | You dropped another file. Use the BayernCollab export. |

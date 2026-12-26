@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import * as XLSX from "xlsx-js-style";
 import { match, resolveConfig } from "../engine";
 import { autoMap, detectRole } from "./columns";
-import { DEFAULT_MAIL_SETTINGS, buildDrafts, emlZip, mailtoUrl, render, toEml } from "./email";
+import { DEFAULT_MAIL_SETTINGS, PLACEHOLDERS, buildDrafts, emlZip, mailtoUrl, render, templateProblems, toEml, type TemplateKind } from "./email";
 import { buildWorkbook, workbookBytes } from "./exporter";
 import { strFromU8, unzipSync } from "fflate";
 import { guessRoundStart, readSheet, toPeople } from "./importer";
@@ -363,3 +363,20 @@ describe("earlier default of the match mail", () => {
   });
 });
 
+
+describe("typing errors in mail fields", () => {
+  const known = ["firstName", "matched"];
+  it("accepts all default texts", () => {
+    for (const k of Object.keys(PLACEHOLDERS) as TemplateKind[]) {
+      const t = DEFAULT_MAIL_SETTINGS.templates[k];
+      expect(templateProblems(`${t.subject}\n${t.body}`, PLACEHOLDERS[k])).toEqual([]);
+    }
+  });
+  it("finds unknown fields, single brackets and parts without an end", () => {
+    expect(templateProblems("Dear {{firstname}},", known)).toEqual(["{{firstname}} is not a field"]);
+    expect(templateProblems("Dear {{ firstName }},", known)).toHaveLength(1);
+    expect(templateProblems("Dear {{firstName},", known)).toHaveLength(1);
+    expect(templateProblems("{{#matched}}Hello", known)).toEqual(["the part {{#matched}} has no end {{/matched}}"]);
+    expect(templateProblems("{{^matched}}a{{/matched}} {{#matched}}b{{/matched}} {{firstName}}", known)).toEqual([]);
+  });
+});

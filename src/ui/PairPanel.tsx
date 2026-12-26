@@ -3,7 +3,7 @@
  * Both people side by side, what they share, and every manual change with its effect in plain words.
  */
 import type { ComponentChildren } from "preact";
-import { useMemo, useState } from "preact/hooks";
+import { useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { candidatesFor, candidatesForMentor, capacityOf, pairKey } from "../engine/match";
 import { planMenteeChange } from "../io/manual";
 import type { MatchConfig, Mentee, Mentor, Pair } from "../engine/types";
@@ -39,6 +39,9 @@ interface Props {
 
 export function PairPanel(p: Props) {
   const [change, setChange] = useState<"mentor" | "mentee" | null>(null);
+  // In the review, the main button has the focus: Return keeps the pair and goes to the next one.
+  const main = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => main.current?.focus({ preventScroll: true }), [p.review?.open]);
   const [leaving, setLeaving] = useState<Mentor | Mentee | null>(null);
 
   const sel = p.selection;
@@ -102,8 +105,8 @@ export function PairPanel(p: Props) {
       {pair && mentor && mentee && (p.review || !isFixed) && (
         <div class="panel-actions">
           {p.review && (p.review.open
-            ? <button class="primary" onClick={p.review.onKeep}>Keep pair</button>
-            : <button class="primary" onClick={p.review.onNext}>Next pair</button>)}
+            ? <button ref={main} class="primary" onClick={p.review.onKeep}>Keep pair</button>
+            : <button ref={main} class="primary" onClick={p.review.onNext}>Next pair</button>)}
           {!isFixed && <button class={cls(change === "mentor" && "on")} aria-expanded={change === "mentor"} onClick={() => toggle("mentor")}>Change mentor</button>}
           {!isFixed && <button class={cls(change === "mentee" && "on")} aria-expanded={change === "mentee"} onClick={() => toggle("mentee")}>Change mentee</button>}
         </div>
@@ -144,7 +147,7 @@ export function PairPanel(p: Props) {
 
 function LeaveConfirm({ person, partner, onYes, onNo }: { person: Mentor | Mentee; partner?: Mentor | Mentee; onYes: () => void; onNo: () => void }) {
   return (
-    <Confirm title={`${fullName(person)} left the program?`} action={`${person.firstName} left`} onYes={onYes} onNo={onNo}>
+    <Confirm title={`${fullName(person)} left the program?`} action="Mark as left" onYes={onYes} onNo={onNo}>
       <p>
         {person.firstName} is not matched again, also not in later rounds.
         {partner && ` ${fullName(partner)} gets a new ${partner.role === "mentee" ? "mentor" : "mentee"} if possible, and a short info mail.`}

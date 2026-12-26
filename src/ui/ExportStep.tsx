@@ -170,8 +170,12 @@ function TextsSheet(p: Props & { kinds: TemplateKind[]; sample: (k: TemplateKind
   const [tab, setTab] = useState<TemplateKind | "sender">("match");
   const kind = tab === "sender" ? "match" : tab;
   const sample = p.sample(kind);
+  const [before] = useState(p.mail);
   return (
-    <Sheet title="Texts and sender" wide onClose={p.onClose} foot={<span class="muted">Saved in this browser.</span>}>
+    <Sheet
+      title="Texts and sender" wide onClose={p.onClose}
+      onDiscard={JSON.stringify(before) !== JSON.stringify(p.mail) ? () => p.onMail(before) : undefined}
+      foot={<span class="muted">Saved in this browser.</span>}>
       <Segmented<TemplateKind | "sender">
         label="Mail"
         value={tab}

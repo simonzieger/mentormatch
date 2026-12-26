@@ -256,6 +256,23 @@ export const PLACEHOLDERS: Record<TemplateKind, string[]> = {
   certificate: ["firstName", "lastName", "program", "programEmail", "semester", "signature"],
 };
 
+/** Fields that nobody fills in (a typing error), and optional parts without an end. For a warning in the editor. */
+export function templateProblems(text: string, known: string[]): string[] {
+  const out: string[] = [];
+  const open: string[] = [];
+  for (const [token, mode, key] of text.matchAll(/\{\{([#^/]?)\s*([^{}]*?)\s*\}\}/g)) {
+    if (!known.includes(key) || token !== `{{${mode}${key}}}`) out.push(`${token} is not a field`);
+    else if (mode === "#" || mode === "^") open.push(key);
+    else if (mode === "/") {
+      if (open.includes(key)) open.splice(open.lastIndexOf(key), 1);
+      else out.push(`${token} has no beginning`);
+    }
+  }
+  const rest = text.replace(/\{\{[#^/]?[^{}]*\}\}/g, "");
+  if (/\{\{|\}\}/.test(rest)) out.push("a field has only one pair of brackets");
+  return [...new Set([...out, ...open.map((k) => `the part {{#${k}}} has no end {{/${k}}}`)])];
+}
+
 export function buildDrafts(
   s: MailSettings,
   mentors: Mentor[],

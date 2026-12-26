@@ -52,9 +52,10 @@ exports ─► importer.toPeople ─► rounds.prepareRound (+ memory) ─► ro
 
 The design follows Apple's Human Interface Guidelines, so it feels like a program of the computer: system font, one accent colour, groups like in the system settings, light and dark mode. Keep these rules when you add something:
 
-- **One next step.** Every screen has one primary button, and it is always at the right of the bar at the top (`next` in `App.tsx`). Nothing important sits only at the bottom of a page.
+- **One next step.** The next step is always at the right of the bar at the top (`next` in `App.tsx`). Only one button on a screen is prominent (blue): while something on the page is still to do (check pairs, save the result), that button is blue and `next` is `quiet`.
 - **Show little, offer more.** Rare actions go into the menu with the three dots, details into the panel beside the list, long texts into a sheet.
-- **Everything can be undone.** Call `remember()` before a change of the pairs. Ask first (`Confirm`) only if something is lost.
+- **Everything can be undone.** Call `remember(notice, name, person)` before a change of the pairs: the name appears in *Undo*, and undo shows that person again. Ask first (`Confirm`) only if something is lost or rare; no button there has the focus.
+- **Usable for everybody.** Text has a contrast of 4.5:1 or more in light and dark mode, controls are 24 px or larger, every action works with the keyboard, and the layout works at 200 % zoom. `styles.css` also has rules for “increase contrast” and the contrast themes of Windows. Check a new screen with [axe](https://github.com/dequelabs/axe-core).
 - **Colour has a meaning:** blue is an action, orange needs attention, green is done, red removes something. An icon or a text always says the same as the colour.
 - Colours are variables at the top of `styles.css`, with a second set for dark mode. Never write a colour directly.
 
@@ -116,7 +117,7 @@ The new registration page ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)) fixes t
   2. Reload → *Late round* → *Use demo registrations from September* + the result Excel from 1 → mark one person as left → only the changes get mails → save.
   3. *Broadcast mail* and *Certificates* with the newest result Excel (certificates: a test signature PNG, preview).
   4. *Test mode* on: the subject starts with `[TEST]`, every mail goes to the test address.
-  5. Look at every screen once in dark mode and in a narrow window.
+  5. Look at every screen once in dark mode and in a narrow window. Do one review only with the keyboard.
   6. The browser console shows no errors.
 - The Outlook package (`io/outlook.ts`) can only be tested on Windows with classic Outlook (tested successfully in December 2026). After a change to it, test again with the app's **test mode**, so all mails go to your own address.
 

@@ -1,4 +1,5 @@
 /** Rules and weights of the matching. Every change applies at once; pinned pairs stay. */
+import { useState } from "preact/hooks";
 import { DEFAULT_CONFIG, DEFAULT_WEIGHTS, type MatchConfig, type Weights } from "../engine/types";
 import { Group, Row, Sheet, Switch } from "./kit";
 
@@ -17,10 +18,12 @@ const WEIGHT_LABELS: [keyof Weights, string, string][] = [
 
 export function RulesSheet({ config, onConfig, onClose }: { config: MatchConfig; onConfig: (c: MatchConfig) => void; onClose: () => void }) {
   const setW = (k: keyof Weights, v: number) => onConfig({ ...config, weights: { ...config.weights, [k]: v } });
+  const [before] = useState(config);
   return (
     <Sheet
       title="Rules"
       onClose={onClose}
+      onDiscard={JSON.stringify(before) !== JSON.stringify(config) ? () => onConfig(before) : undefined}
       foot={
         <button
           class="link"
@@ -41,13 +44,13 @@ export function RulesSheet({ config, onConfig, onClose }: { config: MatchConfig;
     >
       <p class="muted">A change recalculates the matching at once. Pinned pairs stay.</p>
       <Group foot="ECE is always matched only with ECE.">
-        <Row label title="Mathematics with Informatics" sub="Only if there is no free partner in the own field.">
+        <Row label title="Mathematics with Informatics" sub="Only if there is no free partner in the same field.">
           <Switch
             on={config.crossFieldPairs.length > 0}
             onChange={(v) => onConfig({ ...config, crossFieldPairs: v ? [["informatics", "mathematics"]] : [] })}
           />
         </Row>
-        <Row label title="Never ignore the wish for the same gender" sub="Off: it counts as a strong wish.">
+        <Row label title="Same gender is a must if somebody wishes it" sub="Then some people can stay without a match.">
           <Switch on={config.sameGenderHard} onChange={(v) => onConfig({ ...config, sameGenderHard: v })} />
         </Row>
         <Row label title="Mentees per mentor" sub="More than one only if there are too few mentors.">

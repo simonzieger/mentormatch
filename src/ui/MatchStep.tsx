@@ -32,8 +32,13 @@ interface Props {
   checked: Set<string>;
   onKeep: (menteeId: string) => void;
   onAllChecked: () => void;
-  canUndo: boolean;
+  /** Name of the change that undo or redo would touch; nothing = not possible. */
+  undo?: string;
   onUndo: () => void;
+  redo?: string;
+  onRedo: () => void;
+  /** After undo or redo: show this person. */
+  jump: { id: string; n: number } | null;
   /** Pairs from earlier rounds: fixed, cannot be changed here. */
   fixed: Set<string>;
   ctx: RoundContext;
@@ -159,10 +164,29 @@ export function MatchStep(p: Props) {
         }
       : null;
 
-  // The selected row is always visible in the list.
+  // Undo and redo show the place of the change.
+  const jumped = useRef(p.jump?.n); // an undo from before this screen was opened does not count
+  useEffect(() => {
+    if (!p.jump || p.jump.n === jumped.current) return;
+    jumped.current = p.jump.n;
+    if (!p.jump.id || (review && !review.includes(p.jump.id))) return;
+    const { id } = p.jump;
+    const pair = p.pairs.find((x) => x.menteeId === id) ?? p.pairs.find((x) => x.mentorId === id);
+    if (pair) {
+      if (view !== "all" && (view !== "new" || isFixed(pair))) setView("all");
+      setSelection({ kind: "pair", menteeId: pair.menteeId });
+    } else if (menteeById.has(id) || mentorById.has(id)) {
+      setView("open");
+      setSelection(menteeById.has(id) ? { kind: "mentee", menteeId: id } : { kind: "mentor", mentorId: id });
+    } else setSelection(null);
+  }, [p.jump]);
+
+  // The selected row is always visible in the list. If the keyboard is in the list, it moves along.
   const selectedId = selection ? (selection.kind === "mentor" ? selection.mentorId : selection.menteeId) : "";
   useEffect(() => {
-    if (selectedId) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+    const row = selectedId ? listRef.current?.querySelector<HTMLElement>("[data-selected]") : null;
+    row?.scrollIntoView({ block: "nearest" });
+    if (row && listRef.current!.contains(document.activeElement)) row.focus({ preventScroll: true });
   }, [selectedId, view]);
 
   // Arrow keys move through the list, Esc closes the details.
@@ -228,9 +252,9 @@ export function MatchStep(p: Props) {
           <Icon name="warn" size={22} />
           <div>
             <b>{people(look.size, "pair needs", "pairs need")} a look</b>
-            <span>A wish or a soft rule is not met. Often there is no better partner, and you can keep the pair.</span>
+            <span>For example, a wish is not met or the mentor arrives late. Often there is no better partner, and you can keep the pair.</span>
           </div>
-          <button class="tinted" onClick={startReview}>Review</button>
+          <button class="primary" onClick={startReview}>Review</button>
         </div>
       )}
       {!review && look.size === 0 && lookAll.size > 0 && (
@@ -273,8 +297,9 @@ export function MatchStep(p: Props) {
           {(Object.keys(FIELD_NAME) as Field[]).map((f) => <option value={f}>{FIELD_NAME[f]}</option>)}
         </select>
         <button onClick={() => setRules(true)}>Rules…</button>
-        <button class="icon-btn" disabled={!p.canUndo} onClick={p.onUndo} title="Undo the last change (Ctrl or ⌘ + Z)" aria-label="Undo"><Icon name="undo" /></button>
+        <button class="icon-btn" disabled={!p.undo} onClick={p.onUndo} title={p.undo ? `Undo: ${p.undo}` : "Nothing to undo"} aria-label="Undo"><Icon name="undo" /></button>
         <Menu label="More actions">
+          <button disabled={!p.redo} onClick={p.onRedo}>Redo{p.redo && `: ${p.redo}`}</button>
           <button onClick={p.onReoptimize} title="Pinned pairs stay, the rest is matched again">Match again, keep pinned pairs</button>
           <button onClick={p.onReset}>Remove all my changes</button>
         </Menu>
@@ -284,7 +309,7 @@ export function MatchStep(p: Props) {
         <div ref={listRef}>
           {(view === "all" || view === "new" || view === "look") && (
             <div class="group">
-              <table class="pairs">
+              <table class="pairs" role="grid" aria-label="Pairs">
                 <thead>
                   <tr>
                     {th("mentor", "Mentor")}
@@ -313,7 +338,10 @@ export function MatchStep(p: Props) {
                       setSelection({ kind: "pair", menteeId: me.id });
                     };
                     return (
-                      <tr key={pair.menteeId} class={cls(fix && "fixed", attn && "attn", sel && "selected")} aria-selected={sel} onClick={pick}>
+                      <tr key={pair.menteeId} class={cls(fix && "fixed", attn && "attn", sel && "selected")} aria-selected={sel} data-selected={sel || undefined}
+                        tabIndex={sel || (i === 0 && !shown.some((x) => x.me.id === selectedId)) ? 0 : -1}
+                        onClick={pick} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } }}
+                      >
                         <td class={cls(!sort && i > 0 && shown[i - 1].mr.id === mr.id && "repeat")}>
                           <Person person={mr} round={p.ctx.firstRound[mr.id]} sub={[fieldName(mr.field), (n > 1 || n > capacityOf(mr, p.config)) && `${n} mentees`]} />
                         </td>
@@ -467,7 +495,7 @@ function OpenList(p: {
           const r = p.reason(m);
           const sel = p.selectedId === m.id;
           return (
-            <button class={cls("row nav", sel && "selected")} aria-selected={sel} onClick={() => p.onSelect(m)}>
+            <button class={cls("row nav", sel && "selected")} aria-current={sel || undefined} data-selected={sel || undefined} onClick={() => p.onSelect(m)}>
               <span class="row-text"><Person person={m} round={p.firstRound[m.id]} sub={p.sub(m)} /></span>
               <span class={cls("open-reason", r.actionable && "actionable")}>{r.text}</span>
               <Icon name="forward" size={16} />

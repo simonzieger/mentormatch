@@ -33,6 +33,7 @@ import { Guide } from "./Guide";
 import { ImportStep } from "./ImportStep";
 import { Icon } from "./icons";
 import { Confirm, Menu, Note } from "./kit";
+import { pairsNeedingLook } from "../io/attention";
 import { MatchStep } from "./MatchStep";
 import { StartScreen } from "./StartScreen";
 import { taskOf } from "./tasks";
@@ -109,11 +110,17 @@ export function App() {
   const [forbidden, setForbidden] = useState<Set<string>>(new Set());
   // Undo for manual changes in step 2, and a short notice with an "Undo" button.
   type Snapshot = { pairs: Pair[]; forbidden: Set<string>; withdrawnNow: Set<string>; reactivated: Set<string>; checked: Set<string> };
-  const [history, setHistory] = useState<Snapshot[]>([]);
-  const [toast, setToast] = useState<{ text: string; id: number; undo?: boolean } | null>(null);
+  /** `what` names the change ("Undo keep pair"), `at` is a person it was about: undo and redo show that place again. */
+  type Change = { before: Snapshot; what: string; at: string };
+  const [history, setHistory] = useState<Change[]>([]);
+  const [future, setFuture] = useState<Change[]>([]);
+  const [jump, setJump] = useState<{ id: string; n: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; id: number; undo?: boolean; redo?: boolean } | null>(null);
   /** Pairs (pairKey) that a person looked at and kept, or chose by hand. A changed pair has a new key and counts as new. */
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const say = (text: string) => setToast({ text, id: Date.now() });
+  /** The notice stays while the pointer or the keyboard is on it. */
+  const [holdToast, setHoldToast] = useState(false);
   // Finishing the round: were the mails sent out, and which result was saved last?
   const [mailsOut, setMailsOut] = useState(false);
   const [saved, setSaved] = useState<{ file: string; sig: string } | null>(null);
@@ -221,6 +228,7 @@ export function App() {
     setSaved(null);
     setForbidden(new Set());
     setHistory([]);
+    setFuture([]);
     setChecked(new Set());
     setWithdrawnNow(new Set());
     setReactivated(new Set());
@@ -393,9 +401,11 @@ export function App() {
     const x = [...allMentors, ...allMentees].find((m) => m.id === id);
     return x ? `${x.firstName} ${x.lastName}`.trim() : id;
   };
+  const snapshot = (): Snapshot => ({ pairs, forbidden, withdrawnNow, reactivated, checked });
   /** Keeps the state before a change, so it can be undone. With a text, a short notice offers the undo. */
-  function remember(text: string) {
-    setHistory([...history.slice(-19), { pairs, forbidden, withdrawnNow, reactivated, checked }]);
+  function remember(text: string, what: string, at = "") {
+    setHistory([...history.slice(-199), { before: snapshot(), what, at }]);
+    setFuture([]);
     setToast(text ? { text, id: Date.now(), undo: true } : null);
   }
   const check = (...keys: string[]) => setChecked(new Set([...checked, ...keys]));
@@ -403,37 +413,52 @@ export function App() {
   function onKeep(menteeId: string) {
     const pair = pairs.find((p) => p.menteeId === menteeId);
     if (!pair) return;
-    remember("");
+    remember("", "keep pair", menteeId);
     check(pairKey(pair.mentorId, menteeId));
     setPairs(pairs.map((p) => (p === pair ? { ...p, locked: true } : p)));
   }
   function onUndo() {
     const last = history[history.length - 1];
     if (!last) return;
-    setPairs(last.pairs);
-    setForbidden(last.forbidden);
-    setWithdrawnNow(last.withdrawnNow);
-    setReactivated(last.reactivated);
-    setChecked(last.checked);
+    setFuture([...future, { ...last, before: snapshot() }]);
     setHistory(history.slice(0, -1));
-    setToast(null);
+    restore(last);
+    setToast({ text: `Undone: ${last.what}.`, id: Date.now(), redo: true });
   }
-  // Ctrl/⌘ + Z in the matching step, but not while typing.
+  function onRedo() {
+    const next = future[future.length - 1];
+    if (!next) return;
+    setHistory([...history, { ...next, before: snapshot() }]);
+    setFuture(future.slice(0, -1));
+    restore(next);
+    setToast({ text: `Done again: ${next.what}.`, id: Date.now(), undo: true });
+  }
+  function restore({ before, at }: Change) {
+    setPairs(before.pairs);
+    setForbidden(before.forbidden);
+    setWithdrawnNow(before.withdrawnNow);
+    setReactivated(before.reactivated);
+    setChecked(before.checked);
+    setJump({ id: at, n: Date.now() });
+  }
+  // Ctrl/⌘ + Z, with Shift (or Ctrl + Y) again, in the matching step, but not while typing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey) return;
+      const key = e.key.toLowerCase();
+      if (!(e.ctrlKey || e.metaKey) || (key !== "z" && !(key === "y" && e.ctrlKey))) return;
       if (home || step !== 2 || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
       e.preventDefault();
-      onUndo();
+      if (key === "y" || e.shiftKey) onRedo();
+      else onUndo();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || holdToast) return;
     const t = setTimeout(() => setToast(null), 10000);
     return () => clearTimeout(t);
-  }, [toast]);
+  }, [toast, holdToast]);
 
   /**
    * Keeps every current pair (except those with `dropId`) and matches only the people who are open now.
@@ -464,7 +489,7 @@ export function App() {
       const stillHas = next.some((p) => p.mentorId === x || p.menteeId === x);
       return gotNew ? `${nameOf(x)}: new partner found.` : stillHas ? `${nameOf(x)} keeps the other mentee(s).` : `${nameOf(x)}: no new partner for now.`;
     });
-    remember([`${nameOf(id)} left the program.`, ...notes].join(" "));
+    remember([`${nameOf(id)} left the program.`, ...notes].join(" "), `${nameOf(id)} left the program`, partners[0]);
     setWithdrawnNow(w);
     setReactivated(r);
     setPairs(next);
@@ -475,7 +500,7 @@ export function App() {
     w.delete(id);
     const r = new Set(reactivated);
     if (state && [...state.people.values()].some((p) => p.email === id && p.status === "withdrawn")) r.add(id);
-    remember(`${nameOf(id)} is back in the program.`);
+    remember(`${nameOf(id)} is back in the program.`, `${nameOf(id)} is back in the program`, id);
     setWithdrawnNow(w);
     setReactivated(r);
     setPairs(rematchAround(null, w, r));
@@ -489,6 +514,7 @@ export function App() {
       before
         ? `${nameOf(menteeId)} now has ${nameOf(mentorId)} instead of ${nameOf(before.mentorId)}.`
         : `${nameOf(menteeId)} now has ${nameOf(mentorId)} as mentor.`,
+      `new mentor for ${nameOf(menteeId)}`, menteeId,
     );
     check(pairKey(mentorId, menteeId));
     const forb = new Set(forbidden);
@@ -516,7 +542,7 @@ export function App() {
             ? `${mentor} now also has ${neu}.`
             : `${neu} moved from ${from} to ${mentor}.` +
               (old ? ` ${old} does not fit ${from} and is now without a mentor.` : ` ${from} has one mentee less.`);
-    remember(text);
+    remember(text, `new mentee for ${mentor}`, replaceMenteeId ?? newMenteeId);
     const forb = new Set(forbidden);
     for (const f of c.forbid) forb.add(pairKey(f.mentorId, f.menteeId));
     for (const a of c.add) forb.delete(pairKey(a.mentorId, a.menteeId));
@@ -530,7 +556,7 @@ export function App() {
   function onUnassign(menteeId: string) {
     const pair = pairs.find((p) => p.menteeId === menteeId);
     if (!pair) return;
-    remember(`Pair released: ${nameOf(menteeId)} is now without a mentor.`);
+    remember(`Pair released: ${nameOf(menteeId)} is now without a mentor.`, `release the pair of ${nameOf(menteeId)}`, menteeId);
     setForbidden(new Set(forbidden).add(pairKey(pair.mentorId, menteeId)));
     setPairs(pairs.filter((p) => p.menteeId !== menteeId));
   }
@@ -610,8 +636,18 @@ export function App() {
   const roundTag = broadcastOnly || !roundReady ? taskOf(roundMode).name : roundLabel(ctx.roundIndex);
   const enabled = (n: Step) => n === 1 || (n >= 4 ? broadcastReady : !broadcastOnly && ready);
   const savedNow = !!saved && saved.sig === resultSig;
+  // While something on the page itself is still to do (check pairs, save the result), that button is the prominent one.
+  const looksLeft = useMemo(() => {
+    const look = pairsNeedingLook(pairs, mentors, config);
+    return pairs.filter((x) => look.has(x.menteeId) && !fixed.has(pairKey(x.mentorId, x.menteeId)) && !checked.has(pairKey(x.mentorId, x.menteeId))).length;
+  }, [pairs, mentors, config, fixed, checked]);
+  // The title of the browser tab says where you are.
+  const place = home || !roundMode ? "" : `${steps.find(([n]) => n === step)?.[1] ?? ""}, ${roundTag}`;
+  useEffect(() => {
+    document.title = place ? `${place} – MentorMatch` : "MentorMatch";
+  }, [place]);
   /** The next step is always at the same place: at the right of the bar at the top. */
-  const next: { label: string; go: () => void; off?: string } | null =
+  const next: { label: string; go: () => void; off?: string; quiet?: boolean } | null =
     step === 1
       ? {
           label: roundMode === "broadcast" ? "Continue to broadcast" : roundMode === "certificates" ? "Continue to certificates" : "Continue to matching",
@@ -619,10 +655,11 @@ export function App() {
           off: (broadcastOnly ? broadcastReady : ready) ? undefined : "Load the files first",
         }
       : step === 2
-        ? { label: "Continue to mails", go: () => setStep(3) }
+        ? { label: "Continue to mails", go: () => setStep(3), quiet: looksLeft > 0 }
         : step === 3
           ? {
-              label: "Finish",
+              label: "Done",
+              quiet: !savedNow,
               go: () => {
                 if (savedNow) return setHome(true);
                 document.querySelector(".save")?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -677,7 +714,7 @@ export function App() {
               <button onClick={exportSettings} title="Rules, texts, signature and logo, for another computer or a colleague">Save settings to a file</button>
               <button onClick={() => settingsInput.current?.click()}>Load settings from a file…</button>
             </Menu>
-            {!home && next && <button class="primary" disabled={!!next.off} title={next.off} onClick={next.go}>{next.label}</button>}
+            {!home && next && <button class={cls("next", !next.quiet && "primary")} disabled={!!next.off} title={next.off} onClick={next.go}>{next.label}</button>}
           </div>
         </div>
       </header>
@@ -748,20 +785,23 @@ export function App() {
             onUnassign={onUnassign}
             onToggleLock={(id) => setPairs(pairs.map((p) => (p.menteeId === id ? { ...p, locked: !p.locked } : p)))}
             onReoptimize={() => {
-              remember("Matched again. Pinned pairs stayed.");
+              remember("Matched again. Pinned pairs stayed.", "match again");
               rerun(config);
             }}
             onReset={() => {
-              remember("All your changes to pairs are removed.");
+              remember("All changes to pairs are removed.", "remove all changes");
               setForbidden(new Set());
               setChecked(new Set());
               rerun(config, [], new Set());
             }}
             checked={checked}
             onKeep={onKeep}
-            onAllChecked={() => say("All pairs are checked.")}
-            canUndo={history.length > 0}
+            onAllChecked={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            undo={history[history.length - 1]?.what}
             onUndo={onUndo}
+            redo={future[future.length - 1]?.what}
+            onRedo={onRedo}
+            jump={jump}
           />
         )}
         {!home && step === 3 && ready && !broadcastOnly && (
@@ -815,10 +855,15 @@ export function App() {
         <div class="drop-overlay"><div><Icon name="download" size={34} /><strong>Drop to load</strong></div></div>
       )}
       {toast && (
-        <div class="toast" role="status" key={toast.id}>
+        <div
+          class="toast" role="status" key={toast.id}
+          onMouseEnter={() => setHoldToast(true)} onMouseLeave={() => setHoldToast(false)}
+          onFocusCapture={() => setHoldToast(true)} onBlurCapture={() => setHoldToast(false)}
+        >
           <span>{toast.text}</span>
           {toast.undo && step === 2 && !home && history.length > 0 && <button onClick={onUndo}>Undo</button>}
-          <button class="icon-btn" title="Close" aria-label="Close" onClick={() => setToast(null)}><Icon name="close" size={16} /></button>
+          {toast.redo && step === 2 && !home && future.length > 0 && <button onClick={onRedo}>Redo</button>}
+          <button class="icon-btn" title="Close" aria-label="Close" onClick={() => { setHoldToast(false); setToast(null); }}><Icon name="close" size={16} /></button>
         </div>
       )}
     </div>

@@ -20,7 +20,7 @@ import { FIELD_NAME, fmtDate } from "../io/format";
 import { outlookPackage } from "../io/outlook";
 import { readSignKey, type SignKey, type SignKeyInfo } from "../io/sign";
 import { FileButton, Group, Note, PageHead, Row, Segmented, Sheet, Switch } from "./kit";
-import { DownloadButton, OutlookSteps, SemesterRow, TemplateEditor, TestModeRow, isWindows } from "./send";
+import { DownloadButton, FieldText, OutlookSteps, SemesterRow, TemplateEditor, TestModeRow, isWindows } from "./send";
 import { cls, download, nowTime, today } from "./util";
 
 export type StoredImage = { dataUrl: string; remember: boolean };
@@ -153,7 +153,7 @@ export function CertificateStep(p: Props) {
               {!shown.length && <li class="muted">No mentors in this file.</li>}
               {shown.map((r) => (
                 <li class={cls(!chosen.has(r.email) && "off", sample?.email === r.email && "selected")}>
-                  <input type="checkbox" aria-label={`${r.firstName} ${r.lastName}`} checked={chosen.has(r.email)} onChange={() => toggle(r.email)} />
+                  <label class="tick"><input type="checkbox" aria-label={`${r.firstName} ${r.lastName}`} checked={chosen.has(r.email)} onChange={() => toggle(r.email)} /></label>
                   <button class="mail-main" title="Show this certificate" onClick={() => setPreviewOf(r.email)}>
                     <span class="name">{r.firstName} {r.lastName}</span>
                     <span class="sub">{r.field ? FIELD_NAME[r.field as Field] : "–"}, {r.partnerCount ? `${r.partnerCount > 1 ? "mentees" : "mentee"} ${r.partnerNames}` : "no mentee now"}</span>
@@ -305,9 +305,12 @@ function TextSheet(p: Props & { onClose: () => void }) {
   const [tab, setTab] = useState<"cert" | "mail">("cert");
   const s = p.settings;
   const set = (patch: Partial<CertificateSettings>) => p.onSettings({ ...s, ...patch });
+  const [before] = useState({ settings: p.settings, mail: p.mail });
+  const changed = JSON.stringify(before) !== JSON.stringify({ settings: p.settings, mail: p.mail });
   return (
     <Sheet
       title="Text of the certificate and the mail" onClose={p.onClose}
+      onDiscard={changed ? () => { p.onSettings(before.settings); p.onMail(before.mail); } : undefined}
       foot={
         tab === "cert" ? (
           <button class="link" onClick={() => p.onSettings({ ...DEFAULT_CERTIFICATE_SETTINGS, signerName: s.signerName, signerTitle: s.signerTitle, place: s.place, lock: s.lock })}>Restore the original text</button>
@@ -320,7 +323,7 @@ function TextSheet(p: Props & { onClose: () => void }) {
       ) : (
         <div class="editor">
           <label class="field">Title<input value={s.title} onInput={(e) => set({ title: val(e) })} /></label>
-          <label class="field">Text (an empty line starts a new paragraph)<textarea rows={10} value={s.body} onInput={(e) => set({ body: val(e) })} /></label>
+          <label class="field">Text (an empty line starts a new paragraph)<FieldText rows={10} value={s.body} onInput={(body) => set({ body })} /></label>
           {(["informatics", "mathematics", "ece"] as Field[]).map((f) => (
             <label class="field">Description of the program for {FIELD_NAME[f]}<textarea rows={3} value={s.programText[f]} onInput={(e) => set({ programText: { ...s.programText, [f]: val(e) } })} /></label>
           ))}

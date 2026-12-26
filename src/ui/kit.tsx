@@ -59,9 +59,18 @@ export function Switch({ on, onChange, disabled, label }: { on: boolean; onChang
 /** A few choices, one is active. */
 export function Segmented<T extends string>(p: { value: T; options: { value: T; label: ComponentChildren; count?: number; tone?: "warn" }[]; onChange: (v: T) => void; label: string }) {
   return (
-    <div class="segmented" role="tablist" aria-label={p.label}>
+    <div
+      class="segmented" role="tablist" aria-label={p.label}
+      onKeyDown={(e) => {
+        const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!d) return;
+        const i = (p.options.findIndex((o) => o.value === p.value) + d + p.options.length) % p.options.length;
+        p.onChange(p.options[i].value);
+        (e.currentTarget.children[i] as HTMLElement).focus();
+      }}
+    >
       {p.options.map((o) => (
-        <button role="tab" aria-selected={p.value === o.value} class={cls(p.value === o.value && "active", o.tone)} onClick={() => p.onChange(o.value)}>
+        <button role="tab" aria-selected={p.value === o.value} tabIndex={p.value === o.value ? 0 : -1} class={cls(p.value === o.value && "active", o.tone)} onClick={() => p.onChange(o.value)}>
           {o.label}
           {o.count !== undefined && <span class="count">{o.count}</span>}
         </button>
@@ -80,31 +89,48 @@ export function Note({ tone = "info", children }: { tone?: "info" | "warn" | "go
   );
 }
 
-/** Pull-down menu behind an icon button. Closes on a choice, a click elsewhere, or Esc. */
+/** Pull-down menu behind an icon button. Arrow keys move, Return chooses. Closes on a choice, a click elsewhere, or Esc. */
 export function Menu({ label, children }: { label: string; children: ComponentChildren }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
     const away = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     window.addEventListener("mousedown", away);
-    window.addEventListener("keydown", esc);
-    return () => {
-      window.removeEventListener("mousedown", away);
-      window.removeEventListener("keydown", esc);
-    };
+    return () => window.removeEventListener("mousedown", away);
   }, [open]);
+  useLayoutEffect(() => {
+    if (open) ref.current?.querySelector<HTMLElement>(".menu-list button:not(:disabled)")?.focus();
+  }, [open]);
+  const close = () => {
+    ref.current?.querySelector<HTMLElement>(".icon-btn")?.focus();
+    setOpen(false);
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (!open) return;
+    // The list behind the menu must not react to the same key.
+    if (["Escape", "ArrowDown", "ArrowUp", "Tab"].includes(e.key)) e.stopPropagation();
+    if (e.key === "Escape") close();
+    if (e.key === "Tab") setOpen(false);
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    e.preventDefault();
+    const items = [...ref.current!.querySelectorAll<HTMLElement>(".menu-list button:not(:disabled)")];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    items[(at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+  };
   return (
-    <div class="menu" ref={ref}>
+    <div class="menu" ref={ref} onKeyDown={onKeyDown}>
       <button class="icon-btn" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}><Icon name="more" /></button>
-      {open && <div class="menu-list" onClick={() => setOpen(false)}>{children}</div>}
+      {open && <div class="menu-list" onClick={close}>{children}</div>}
     </div>
   );
 }
 
-/** A sheet for one closed task (rules, texts, guide). Esc, a click outside or the button closes it. */
-export function Sheet(p: { title: string; onClose: () => void; wide?: boolean; done?: string; foot?: ComponentChildren; children: ComponentChildren }) {
+/**
+ * A sheet for one closed task (rules, texts, guide). Changes work at once, so Esc, a click outside and "Done" all just
+ * close it. `onDiscard` (only while something is changed) offers the way back.
+ */
+export function Sheet(p: { title: string; onClose: () => void; onDiscard?: () => void; wide?: boolean; done?: string; foot?: ComponentChildren; children: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const d = ref.current!;
@@ -129,14 +155,17 @@ export function Sheet(p: { title: string; onClose: () => void; wide?: boolean; d
         <div class="sheet-body">{p.children}</div>
         <div class="sheet-foot">
           <span>{p.foot}</span>
-          <button class="primary" onClick={p.onClose}>{p.done ?? "Done"}</button>
+          <span class="btn-row">
+            {p.onDiscard && <button onClick={() => { p.onDiscard!(); p.onClose(); }}>Discard changes</button>}
+            <button class="primary" onClick={p.onClose}>{p.done ?? "Done"}</button>
+          </span>
         </div>
       </div>
     </dialog>
   );
 }
 
-/** Asks before something that is hard to take back. The safe choice has the focus. */
+/** Asks before something that is hard to take back. No button has the focus, so that Return does nothing by accident. */
 export function Confirm(p: { title: string; action: string; onYes: () => void; onNo: () => void; children?: ComponentChildren }) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -146,10 +175,10 @@ export function Confirm(p: { title: string; action: string; onYes: () => void; o
   }, []);
   return (
     <dialog ref={ref} class="alert-box" aria-label={p.title} onCancel={(e) => { e.preventDefault(); p.onNo(); }}>
-      <h2>{p.title}</h2>
+      <h2 tabIndex={-1} autoFocus>{p.title}</h2>
       {p.children}
       <div class="alert-btns">
-        <button autoFocus onClick={p.onNo}>Cancel</button>
+        <button onClick={p.onNo}>Cancel</button>
         <button class="danger" onClick={p.onYes}>{p.action}</button>
       </div>
     </dialog>
