@@ -178,7 +178,7 @@ source ─(1, priority)─► mentee ─(1, cost of pair)─► mentor ─(1 per
 
 **Needs a look.** The review step has a view with only the pairs that need a human decision (`src/io/attention.ts`): a manual pair against the rules, another field, a same-gender or German wish not met, a mentor who is available 14 or more days after the mentee arrives, or a mentor over capacity. Small things (an age gap, a few days later) are left out on purpose, so the list stays short. In a late round, the table starts with *New in this round*.
 
-**Manual changes in the review step.** Each pair opens in a side panel. *Change mentor* lists mentors in the order of the rules (fitting, same field, free place, score) and pins the choice. *Change mentee* works from the mentor's side (mentees without a mentor first, then same field, on time, score): choosing a mentee who has another mentor X swaps the two mentees if the old mentee fits X; otherwise the old mentee becomes unmatched. Mentees in pairs from earlier rounds are never offered. With a free place, the mentee can also be added as an extra mentee. The logic is in `src/io/manual.ts`; the panel shows its preview before the click. *Release this pair* keeps both people and forbids the pair. *… left the program* marks a withdrawal: all current pairs are kept and only the open people (the partner) are matched again, so nothing else moves. Every change can be undone (last 20 steps).
+**Manual changes in the matching step.** *Review* opens the pairs that need a look one after the other; *Keep pair* marks a pair as checked and pins it. Each pair opens in the details beside the list. *Change mentor* lists mentors in the order of the rules (fitting, same field, free place, score) and pins the choice. *Change mentee* works from the mentor's side (mentees without a mentor first, then same field, on time, score): choosing a mentee who has another mentor X swaps the two mentees if the old mentee fits X; otherwise the old mentee becomes unmatched. Mentees in pairs from earlier rounds are never offered. With a free place, the mentee can also be added as an extra mentee. The logic is in `src/io/manual.ts`; the panel shows its preview before the click. *Release this pair* keeps both people and forbids the pair. *… left the program* marks a withdrawal: all current pairs are kept and only the open people (the partner) are matched again, so nothing else moves. Every change can be undone (last 20 steps).
 
 The engine (`src/engine/`) is a dependency-free TypeScript library and can be used without the UI.
 
@@ -276,7 +276,7 @@ All templates also have program, programEmail, semester, signature. The program 
 
 ### 8.3a Settings file
 
-*Settings: save to a file* (page footer) writes rules, mail templates, certificate texts, signer, signature image, logo and column choices into one JSON file; *load from a file* applies it in another browser – e.g. on a new computer or for a colleague. The settings file contains the signature image: keep it like the result Excels. Certificate files and passwords are never part of it.
+*Save settings to a file* (menu at the top right) writes rules, mail templates, certificate texts, signer, signature image, logo and column choices into one JSON file; *Load settings from a file…* applies it in another browser – e.g. on a new computer or for a colleague. The settings file contains the signature image: keep it like the result Excels. Certificate files and passwords are never part of it.
 
 Delivery: the Outlook package and the `.eml` drafts carry the PDF as an attachment (`attachments/…` in the ZIP, `Attachments.Add` in the script; `multipart/mixed` in the .eml). A ZIP with only the PDFs is also offered.
 
@@ -360,7 +360,7 @@ src/
     openReasons.ts why a person is without a partner
     attention.ts   which pairs need a look
     sample.ts      invented demo data (with late registrations for practice)
-  ui/          Preact interface (one component per step)
+  ui/          Preact interface (one component per step, see DEVELOPMENT.md §2)
 ```
 
 | Command | Purpose |

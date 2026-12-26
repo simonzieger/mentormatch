@@ -1,0 +1,88 @@
+/** Rules and weights of the matching. Every change applies at once; pinned pairs stay. */
+import { DEFAULT_CONFIG, DEFAULT_WEIGHTS, type MatchConfig, type Weights } from "../engine/types";
+import { Group, Row, Sheet, Switch } from "./kit";
+
+const WEIGHT_LABELS: [keyof Weights, string, string][] = [
+  ["hobby", "Shared hobby", "Per shared hobby. The first choice counts most."],
+  ["hobbyArea", "Similar interests", "Different hobbies of the same kind, for example two sports."],
+  ["language", "Shared language", "English does not count, everybody speaks it."],
+  ["germanWish", "Wish for a German-speaking mentor", "Plus if it is met, minus if not."],
+  ["genderWish", "Wish for the same gender", "Minus if it is not met."],
+  ["preferredCountry", "Preferred country of the mentor", "Plus if the mentee comes from there."],
+  ["sameProgram", "Same study program", ""],
+  ["sameLevel", "Same level (Bachelor or Master)", ""],
+  ["availability", "Mentor arrives after the mentee", "Minus, full from 30 days."],
+  ["ageGap", "Large age gap", "Minus from 5 years, full from 10 years."],
+];
+
+export function RulesSheet({ config, onConfig, onClose }: { config: MatchConfig; onConfig: (c: MatchConfig) => void; onClose: () => void }) {
+  const setW = (k: keyof Weights, v: number) => onConfig({ ...config, weights: { ...config.weights, [k]: v } });
+  return (
+    <Sheet
+      title="Rules"
+      onClose={onClose}
+      foot={
+        <button
+          class="link"
+          onClick={() =>
+            onConfig({
+              ...config,
+              crossFieldPairs: DEFAULT_CONFIG.crossFieldPairs,
+              sameGenderHard: DEFAULT_CONFIG.sameGenderHard,
+              fallbackOrder: DEFAULT_CONFIG.fallbackOrder,
+              maxMenteesPerMentor: DEFAULT_CONFIG.maxMenteesPerMentor,
+              weights: DEFAULT_WEIGHTS,
+            })
+          }
+        >
+          Restore defaults
+        </button>
+      }
+    >
+      <p class="muted">A change recalculates the matching at once. Pinned pairs stay.</p>
+      <Group foot="ECE is always matched only with ECE.">
+        <Row label title="Mathematics with Informatics" sub="Only if there is no free partner in the own field.">
+          <Switch
+            on={config.crossFieldPairs.length > 0}
+            onChange={(v) => onConfig({ ...config, crossFieldPairs: v ? [["informatics", "mathematics"]] : [] })}
+          />
+        </Row>
+        <Row label title="Never ignore the wish for the same gender" sub="Off: it counts as a strong wish.">
+          <Switch on={config.sameGenderHard} onChange={(v) => onConfig({ ...config, sameGenderHard: v })} />
+        </Row>
+        <Row label title="Mentees per mentor" sub="More than one only if there are too few mentors.">
+          <select
+            value={String(config.maxMenteesPerMentor ?? "")}
+            onChange={(e) => {
+              const v = (e.target as HTMLSelectElement).value;
+              onConfig({ ...config, maxMenteesPerMentor: v ? Number(v) : null });
+            }}
+          >
+            <option value="">As many as the mentor offers</option>
+            <option value="2">At most 2</option>
+            <option value="1">At most 1</option>
+          </select>
+        </Row>
+        <Row label title="If there are too few mentors, first">
+          <select
+            value={config.fallbackOrder}
+            onChange={(e) => onConfig({ ...config, fallbackOrder: (e.target as HTMLSelectElement).value as MatchConfig["fallbackOrder"] })}
+          >
+            <option value="crossFieldFirst">Combine Mathematics and Informatics</option>
+            <option value="secondMenteeFirst">Give mentors a second mentee</option>
+          </select>
+        </Row>
+      </Group>
+      <details class="disclosure">
+        <summary>Points for a good fit (advanced)</summary>
+        <div class="group">
+          {WEIGHT_LABELS.map(([k, label, hint]) => (
+            <Row label title={label} sub={hint}>
+              <input type="number" min={0} max={200} value={config.weights[k]} onInput={(e) => setW(k, Number((e.target as HTMLInputElement).value) || 0)} />
+            </Row>
+          ))}
+        </div>
+      </details>
+    </Sheet>
+  );
+}

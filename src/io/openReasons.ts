@@ -35,7 +35,7 @@ export function menteeOpenReason(
     scorePair(b, mentee, config).score - scorePair(a, mentee, config).score;
   const freeOk = fitting.filter((m) => free(m) && !forbidden.has(pairKey(m.id, mentee.id))).sort(rank);
   if (freeOk.length) {
-    return { text: `${list(freeOk)} ${freeOk.length > 1 ? "have" : "has"} a free place – click to assign, or Re-optimize the rest`, actionable: true };
+    return { text: `${list(freeOk)} ${freeOk.length > 1 ? "have" : "has"} a free place. Click to match them`, actionable: true };
   }
   const freeReleased = fitting.filter((m) => free(m) && forbidden.has(pairKey(m.id, mentee.id)));
   if (freeReleased.length) {
@@ -72,7 +72,7 @@ export function mentorOpenReason(
         scorePair(mentor, b, config).score - scorePair(mentor, a, config).score,
     );
   if (openOk.length) {
-    return { text: `${list(openOk)} ${openOk.length > 1 ? "have" : "has"} no mentor yet – click to assign, or Re-optimize the rest`, actionable: true };
+    return { text: `${list(openOk)} ${openOk.length > 1 ? "have" : "has"} no mentor yet. Click to match them`, actionable: true };
   }
   const openReleased = fitting.filter((m) => !matched.has(m.id) && forbidden.has(pairKey(mentor.id, m.id)));
   if (openReleased.length) return { text: `Released from ${list(openReleased)} earlier`, actionable: true };

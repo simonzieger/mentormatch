@@ -1,12 +1,18 @@
-import { useMemo, useState } from "preact/hooks";
-import { candidatesFor, capacityOf, computeStats } from "../engine/match";
-import { DEFAULT_WEIGHTS, type Field, type MatchConfig, type Mentee, type Mentor, type Pair, type Weights } from "../engine/types";
-import { blockerText, chipClass, FIELD_NAME, fieldName, fmtDate, fullName, reasonText, unmatchedText } from "../io/format";
-import { pairKey } from "../engine/match";
+/**
+ * Step "Matching": the pairs on the left, the selected pair on the right (like Mail or the Finder).
+ * Pairs with a problem can be checked one after the other ("Review").
+ */
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
+import { capacityOf, computeStats, pairKey } from "../engine/match";
+import type { Field, MatchConfig, Mentee, Mentor, Pair } from "../engine/types";
+import { FIELD_NAME, fieldName, fullName, inCommon } from "../io/format";
 import { roundLabel, type RoundContext } from "../io/rounds";
 import { menteeOpenReason, mentorOpenReason, type OpenReason } from "../io/openReasons";
 import { pairsNeedingLook } from "../io/attention";
+import { Icon } from "./icons";
+import { Fit, Menu, Note, PageHead, Segmented } from "./kit";
 import { PairPanel, type Selection } from "./PairPanel";
+import { RulesSheet } from "./RulesSheet";
 import { cls } from "./util";
 
 interface Props {
@@ -22,7 +28,12 @@ interface Props {
   onToggleLock: (menteeId: string) => void;
   onReoptimize: () => void;
   onReset: () => void;
-  onNext: () => void;
+  /** Pairs (pairKey) a person has looked at and kept, or chosen by hand. */
+  checked: Set<string>;
+  onKeep: (menteeId: string) => void;
+  onAllChecked: () => void;
+  canUndo: boolean;
+  onUndo: () => void;
   /** Pairs from earlier rounds: fixed, cannot be changed here. */
   fixed: Set<string>;
   ctx: RoundContext;
@@ -32,34 +43,37 @@ interface Props {
   onReactivate: (id: string) => void;
 }
 
-const WEIGHT_LABELS: [keyof Weights, string, string][] = [
-  ["hobby", "Shared hobby", "Per shared hobby (priority 1 counts most)."],
-  ["hobbyArea", "Similar interests", "Different hobbies from the same area, e.g. sports."],
-  ["language", "Shared language", "English does not count – everybody speaks it."],
-  ["germanWish", "Wish for a German-speaking mentor", "Bonus if met, penalty if not."],
-  ["genderWish", "Same-gender wish", "Penalty if not met."],
-  ["preferredCountry", "Mentor's preferred country", "Bonus if the mentee comes from that country."],
-  ["sameProgram", "Same study program", ""],
-  ["sameLevel", "Same level (BSc/MSc)", ""],
-  ["availability", "Penalty: mentor arrives after the mentee", "Full penalty from 30 days."],
-  ["ageGap", "Penalty: large age gap", "From 5 years, full penalty from 10 years."],
-];
+type View = "all" | "new" | "look" | "open" | "left";
+type SortKey = "mentor" | "mentee" | "fit";
+const people = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const byName = (a: Mentor | Mentee, b: Mentor | Mentee) => a.lastName.localeCompare(b.lastName) || a.firstName.localeCompare(b.firstName);
 
 export function MatchStep(p: Props) {
+  const late = p.ctx.roundIndex > 0;
+  const [view, setView] = useState<View>(late ? "new" : "all");
   const [filter, setFilter] = useState<Field | "all">("all");
   const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<{ key: SortKey; up: boolean } | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
-  const late = p.ctx.roundIndex > 0;
-  // Which pairs to show: all, only the new ones of a late round, or only those that need a look.
-  const [view, setView] = useState<"all" | "new" | "look">(late ? "new" : "all");
-  const newPairs = p.pairs.filter((x) => !p.fixed.has(pairKey(x.mentorId, x.menteeId))).length;
+  /** The pairs of the current review, in order. They stay in place while pairs are kept or changed. */
+  const [review, setReview] = useState<string[] | null>(null);
+  const [rules, setRules] = useState(false);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const isFixed = (x: Pair) => p.fixed.has(pairKey(x.mentorId, x.menteeId));
+  const newPairs = p.pairs.filter((x) => !isFixed(x)).length;
   // Pairs of earlier rounds were decided and mailed already: only this round's pairs can need a look.
-  const look = useMemo(() => {
+  const lookAll = useMemo(() => {
     const all = pairsNeedingLook(p.pairs, p.mentors, p.config);
-    const old = new Set(p.pairs.filter((x) => p.fixed.has(pairKey(x.mentorId, x.menteeId))).map((x) => x.menteeId));
+    const old = new Set(p.pairs.filter(isFixed).map((x) => x.menteeId));
     return new Map([...all].filter(([id]) => !old.has(id)));
   }, [p.pairs, p.mentors, p.config, p.fixed]);
-  const withdrawnPeople = [...p.allMentors, ...p.allMentees].filter((x) => p.ctx.withdrawn.has(x.id));
+  const look = useMemo(() => {
+    const done = new Set(p.pairs.filter((x) => p.checked.has(pairKey(x.mentorId, x.menteeId))).map((x) => x.menteeId));
+    return new Map([...lookAll].filter(([id]) => !done.has(id)));
+  }, [lookAll, p.pairs, p.checked]);
+
+  const withdrawn = [...p.allMentors, ...p.allMentees].filter((x) => p.ctx.withdrawn.has(x.id));
   const mentorById = useMemo(() => new Map(p.mentors.map((m) => [m.id, m])), [p.mentors]);
   const menteeById = useMemo(() => new Map(p.mentees.map((m) => [m.id, m])), [p.mentees]);
   const load = useMemo(() => {
@@ -73,357 +87,394 @@ export function MatchStep(p: Props) {
   const freeMentors = p.mentors.filter((m) => !load.has(m.id));
 
   const q = query.trim().toLowerCase();
+  const filtered = filter !== "all" || !!q;
   const visible = (fields: (Field | null)[], text: string) =>
     (filter === "all" || fields.includes(filter)) && (!q || text.toLowerCase().includes(q));
-
-
 
   const shown = p.pairs.flatMap((pair) => {
     const mr = mentorById.get(pair.mentorId);
     const me = menteeById.get(pair.menteeId);
     if (!mr || !me) return [];
     if (!visible([mr.field, me.field], `${fullName(mr)} ${mr.email} ${fullName(me)} ${me.email}`)) return [];
-    if (view === "new" && p.fixed.has(pairKey(mr.id, me.id))) return [];
+    if (view === "new" && isFixed(pair)) return [];
     if (view === "look" && !look.has(me.id)) return [];
     return [{ pair, mr, me }];
   });
+  if (sort) {
+    const dir = sort.up ? 1 : -1;
+    shown.sort((a, b) => dir * (sort.key === "mentor" ? byName(a.mr, b.mr) : sort.key === "mentee" ? byName(a.me, b.me) : a.pair.score - b.pair.score));
+  }
+  const clickSort = (key: SortKey) =>
+    setSort(sort?.key !== key ? { key, up: true } : sort.up ? { key, up: false } : null);
 
-  const setW = (k: keyof Weights, v: number) => p.onConfig({ ...p.config, weights: { ...p.config.weights, [k]: v } });
-  const locked = p.pairs.filter((x) => x.locked && !p.fixed.has(pairKey(x.mentorId, x.menteeId))).length;
+  const show = (v: View) => {
+    setView(v);
+    setReview(null);
+    setSelection(null);
+  };
+
+  // ---------------------------------------------------------------- review, one pair after the other
+  const startReview = () => {
+    const ids = p.pairs.filter((x) => look.has(x.menteeId)).map((x) => x.menteeId);
+    if (!ids.length) return;
+    setView("all");
+    setQuery("");
+    setFilter("all");
+    setReview(ids);
+    setSelection({ kind: "pair", menteeId: ids[0] });
+  };
+  /** Goes to the next pair that is still open; `doneId` was just decided. */
+  const advance = (doneId: string) => {
+    if (!review) return;
+    const i = review.indexOf(doneId);
+    const next = [...review.slice(i + 1), ...review.slice(0, i)].find((id) => look.has(id) && id !== doneId);
+    if (next) return setSelection({ kind: "pair", menteeId: next });
+    // A swap can leave another pair with a problem: it joins the review.
+    const added = [...look.keys()].find((id) => id !== doneId && !review.includes(id));
+    if (added) {
+      setReview([...review, added]);
+      return setSelection({ kind: "pair", menteeId: added });
+    }
+    setReview(null);
+    setSelection(null);
+    p.onAllChecked();
+  };
+  const reviewAt = review && selection?.kind === "pair" ? review.indexOf(selection.menteeId) : -1;
+  const reviewInfo =
+    review && reviewAt >= 0
+      ? {
+          at: reviewAt + 1,
+          of: review.length,
+          open: look.has(review[reviewAt]),
+          onStep: (d: 1 | -1) => setSelection({ kind: "pair", menteeId: review[(reviewAt + d + review.length) % review.length] }),
+          onKeep: () => {
+            p.onKeep(review[reviewAt]);
+            advance(review[reviewAt]);
+          },
+          onNext: () => advance(review[reviewAt]),
+          onEnd: () => {
+            setReview(null);
+            setSelection(null);
+          },
+        }
+      : null;
+
+  // The selected row is always visible in the list.
+  const selectedId = selection ? (selection.kind === "mentor" ? selection.mentorId : selection.menteeId) : "";
+  useEffect(() => {
+    if (selectedId) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [selectedId, view]);
+
+  // Arrow keys move through the list, Esc closes the details.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (document.querySelector("dialog[open]") || /^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName)) return;
+      if (e.key === "Escape") {
+        setReview(null);
+        return setSelection(null);
+      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const d = e.key === "ArrowDown" ? 1 : -1;
+      const rows: Selection[] =
+        view === "open"
+          ? [
+              ...openMentees.filter((m) => visible([m.field], `${fullName(m)} ${m.email}`)).map((m): Selection => ({ kind: "mentee", menteeId: m.id })),
+              ...freeMentors.filter((m) => visible([m.field], `${fullName(m)} ${m.email}`)).map((m): Selection => ({ kind: "mentor", mentorId: m.id })),
+            ]
+          : view === "left" ? [] : shown.map((x): Selection => ({ kind: "pair", menteeId: x.me.id }));
+      if (!rows.length) return;
+      e.preventDefault();
+      if (reviewInfo) return reviewInfo.onStep(d as 1 | -1);
+      const at = rows.findIndex((r) => (r.kind === "mentor" ? r.mentorId : r.menteeId) === selectedId);
+      setSelection(rows[Math.min(rows.length - 1, Math.max(0, at < 0 ? 0 : at + d))]);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const facts = [
+    openMentees.length > 0 && `${people(openMentees.length, "mentee")} and ${people(freeMentors.length, "mentor")} are without a match.`,
+    openMentees.length === 0 && freeMentors.length > 0 && `${people(freeMentors.length, "mentor has", "mentors have")} no mentee.`,
+    stats.mentorsWithSeveral > 0 && `${people(stats.mentorsWithSeveral, "mentor has", "mentors have")} more than one mentee.`,
+    stats.crossField > 0 && `${people(stats.crossField, "pair combines", "pairs combine")} Mathematics and Informatics.`,
+  ].filter(Boolean);
+
+  // A plain function, not a component: so the button keeps the keyboard focus after a click.
+  const th = (k: SortKey, label: string, c?: string) => (
+    <th class={c} aria-sort={sort?.key === k ? (sort.up ? "ascending" : "descending") : "none"}>
+      <button onClick={() => clickSort(k)} title="Click to sort">
+        {label}
+        {sort?.key === k && <span class={cls("sort", sort.up && "up")}><Icon name="down" size={12} /></span>}
+      </button>
+    </th>
+  );
 
   return (
-    <section class="step">
-      <div class="stats">
-        {late && <Stat value={newPairs} label={`new pairs (${roundLabel(p.ctx.roundIndex)})`} good={newPairs > 0} />}
-        <Stat value={`${stats.matched}/${stats.mentees}`} label="mentees with a mentor" good={stats.matched === stats.mentees} />
-        <Stat value={stats.crossField} label="other field (Math↔Informatics)" warn={stats.crossField > 0} />
-        <Stat value={stats.mentorsWithSeveral} label="mentors with several mentees" />
-        <Stat value={`${p.mentors.length - freeMentors.length}/${p.mentors.length}`} label="mentors with a mentee" good={freeMentors.length === 0} />
-        <Stat value={look.size} label="pairs need a look" warn={look.size > 0} onClick={() => setView("look")} />
-      </div>
+    <div class="page wide">
+      <PageHead
+        title={
+          late
+            ? newPairs > 0 ? `${people(newPairs, "new pair")} in this round` : "No new pairs in this round"
+            : `${stats.matched} of ${stats.mentees} mentees have a mentor`
+        }
+      >
+        {late && `${stats.matched} of ${stats.mentees} mentees have a mentor now. `}
+        {facts.join(" ")}
+      </PageHead>
 
-      <details class="card rules">
-        <summary>
-          <strong>Rules & weights</strong>
-          <span class="muted small note">changes recalculate the matching at once; pinned pairs stay</span>
-        </summary>
-        <div class="rules-grid">
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={p.config.crossFieldPairs.length > 0}
-              onChange={(e) =>
-                p.onConfig({
-                  ...p.config,
-                  crossFieldPairs: (e.target as HTMLInputElement).checked ? [["informatics", "mathematics"]] : [],
-                })
-              }
-            />
-            Allow Math ↔ Informatics if necessary <span class="muted">(ECE only with ECE)</span>
-          </label>
-          <label class="check">
-            <input
-              type="checkbox"
-              checked={p.config.sameGenderHard}
-              onChange={(e) => p.onConfig({ ...p.config, sameGenderHard: (e.target as HTMLInputElement).checked })}
-            />
-            Same-gender wish as a hard rule <span class="muted">(otherwise a strong wish)</span>
-          </label>
-          <label>
-            If places are short, first{" "}
-            <select
-              value={p.config.fallbackOrder}
-              onChange={(e) => p.onConfig({ ...p.config, fallbackOrder: (e.target as HTMLSelectElement).value as MatchConfig["fallbackOrder"] })}
-            >
-              <option value="crossFieldFirst">other field (Math↔Informatics), then 2nd mentee</option>
-              <option value="secondMenteeFirst">2nd mentee, then other field</option>
-            </select>
-          </label>
-          <label>
-            Mentees per mentor{" "}
-            <select
-              value={String(p.config.maxMenteesPerMentor ?? "")}
-              onChange={(e) => {
-                const v = (e.target as HTMLSelectElement).value;
-                p.onConfig({ ...p.config, maxMenteesPerMentor: v ? Number(v) : null });
-              }}
-            >
-              <option value="">up to the mentor's own limit (1–3), only if necessary</option>
-              <option value="2">at most 2</option>
-              <option value="1">at most 1</option>
-            </select>
-          </label>
-        </div>
-        <details class="weights">
-          <summary>Weights (advanced)</summary>
-          <div class="weights-grid">
-            {WEIGHT_LABELS.map(([k, label, hint]) => (
-              <label title={hint}>
-                <span>{label}</span>
-                <input type="number" min={0} max={200} value={p.config.weights[k]} onChange={(e) => setW(k, Number((e.target as HTMLInputElement).value) || 0)} />
-              </label>
-            ))}
+      {!review && look.size > 0 && (
+        <div class="review-call">
+          <Icon name="warn" size={22} />
+          <div>
+            <b>{people(look.size, "pair needs", "pairs need")} a look</b>
+            <span>A wish or a soft rule is not met. Often there is no better partner, and you can keep the pair.</span>
           </div>
-          <button class="link" onClick={() => p.onConfig({ ...p.config, weights: DEFAULT_WEIGHTS })}>Default values</button>
+          <button class="tinted" onClick={startReview}>Review</button>
+        </div>
+      )}
+      {!review && look.size === 0 && lookAll.size > 0 && (
+        <div class="review-call done">
+          <Icon name="checkCircle" size={22} />
+          <div><b>All pairs are checked</b><span>You kept or changed every pair with a problem.</span></div>
+        </div>
+      )}
+      {p.ctx.missing.length > 0 && (
+        <details class="disclosure">
+          <summary>{people(p.ctx.missing.length, "person", "people")} from the result Excel {p.ctx.missing.length === 1 ? "is" : "are"} missing in the export</summary>
+          <p>
+            Nothing changes for them: their pairs stay, they get no mails, and missing mentors get no new mentees. Check in BayernCollab
+            whether the registration was deleted by mistake. If somebody really stops, open the pair and choose “… left the program”.
+          </p>
+          <ul>{p.ctx.missing.map((m) => <li>{m.role === "mentor" ? "Mentor" : "Mentee"} {m.firstName} {m.lastName} ({m.email})</li>)}</ul>
         </details>
-      </details>
+      )}
 
-      <div class="toolbar">
-        <div class="tabs">
-          {(["all", "informatics", "mathematics", "ece"] as const).map((f) => (
-            <button class={cls(filter === f && "active")} onClick={() => setFilter(f)}>
-              {f === "all" ? "All" : FIELD_NAME[f]}
-            </button>
-          ))}
-        </div>
-        <input class="search" placeholder="Search name or email …" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
-        <div class="tabs">
-          <button class={cls(view === "all" && "active")} onClick={() => setView("all")}>All pairs ({p.pairs.length})</button>
-          {late && <button class={cls(view === "new" && "active")} onClick={() => setView("new")}>New in this round ({newPairs})</button>}
-          <button class={cls(view === "look" && "active", look.size > 0 && "attn")} onClick={() => setView("look")}>
-            Needs a look ({look.size})
-          </button>
-        </div>
-        <button onClick={p.onReoptimize} title="Fixed pairs stay, the rest is matched again">
-          ↻ Re-optimize the rest{locked > 0 && ` (${locked} pinned stay)`}
-        </button>
-        <button class="link" onClick={p.onReset} title="Undo all manual changes">Reset</button>
+      <div class="listbar">
+        <Segmented<View>
+          label="What to show"
+          value={view}
+          onChange={show}
+          options={[
+            ...(late ? [{ value: "new" as const, label: "New pairs", count: newPairs }] : []),
+            { value: "all", label: "All pairs", count: p.pairs.length },
+            ...(look.size > 0 ? [{ value: "look" as const, label: "Needs a look", count: look.size, tone: "warn" as const }] : []),
+            { value: "open", label: "Without a match", count: openMentees.length + freeMentors.length },
+            ...(withdrawn.length ? [{ value: "left" as const, label: "Left the program", count: withdrawn.length }] : []),
+          ]}
+        />
+        <span class="grow" />
+        <label class="search">
+          <Icon name="search" size={16} />
+          <input type="search" placeholder="Name or email" aria-label="Search name or email" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
+        </label>
+        <select aria-label="Program" value={filter} onChange={(e) => setFilter((e.target as HTMLSelectElement).value as Field | "all")}>
+          <option value="all">All programs</option>
+          {(Object.keys(FIELD_NAME) as Field[]).map((f) => <option value={f}>{FIELD_NAME[f]}</option>)}
+        </select>
+        <button onClick={() => setRules(true)}>Rules…</button>
+        <button class="icon-btn" disabled={!p.canUndo} onClick={p.onUndo} title="Undo the last change (Ctrl or ⌘ + Z)" aria-label="Undo"><Icon name="undo" /></button>
+        <Menu label="More actions">
+          <button onClick={p.onReoptimize} title="Pinned pairs stay, the rest is matched again">Match again, keep pinned pairs</button>
+          <button onClick={p.onReset}>Remove all my changes</button>
+        </Menu>
       </div>
 
-      {view === "look" && look.size > 0 && (
-        <p class="muted small view-hint">
-          These pairs break a wish or a soft rule (orange chips): another field, a same-gender or German wish not met, a mentor
-          who arrives 2+ weeks after the mentee, or a mentor over capacity. Often there is no better partner – then keep the
-          pair. To change it, click the row.
-        </p>
-      )}
-      <table class="pairs">
-        <thead>
-          <tr>
-            <th>Mentor</th>
-            <th>Mentee</th>
-            <th class="num">Score</th>
-            <th>Why</th>
-            <th class="acts-h">Click a row to edit</th>
-          </tr>
-        </thead>
-        <tbody>
-          {shown.length === 0 && (
-            <tr>
-              <td colSpan={5} class="empty-row">
-                {view === "look"
-                  ? "Nothing needs a look: all pairs follow the rules and the wishes."
-                  : view === "new"
-                    ? "No new pairs in this round."
-                    : "No pairs."}
-                {(filter !== "all" || q) && " (Filter or search is active.)"}
-              </td>
-            </tr>
-          )}
-          {shown.map(({ pair, mr, me }, i) => {
-            const isFixed = p.fixed.has(pairKey(mr.id, me.id));
-            const over = (load.get(mr.id) ?? 0) > capacityOf(mr, p.config);
-            const sameMentor = i > 0 && shown[i - 1].mr.id === mr.id;
-            const attn = look.get(me.id);
-            return (
-              <tr
-                class={cls("clickable", pair.locked && "locked", isFixed && "fixed", attn && "attn")}
-                key={pair.menteeId}
-                title={attn ? `Needs a look: ${attn.join(", ")}` : undefined}
-                onClick={() => setSelection({ kind: "pair", menteeId: me.id })}
-              >
-                <td class={cls(sameMentor && "repeat")}>
-                  <PersonCell person={mr} round={p.ctx.firstRound[mr.id]} extra={`${load.get(mr.id)}/${mr.capacity} mentees`} warn={over ? "over capacity" : ""} />
-                </td>
-                <td>
-                  <PersonCell person={me} round={p.ctx.firstRound[me.id]} extra={[me.nationality, me.arrivalDate && `arrives ${fmtDate(me.arrivalDate)}`].filter(Boolean).join(" · ")} />
-                </td>
-                <td class="num">
-                  <span class={cls("score", pair.score >= 20 ? "hi" : pair.score < 0 ? "lo" : "")}>{pair.score}</span>
-                </td>
-                <td class="reasons">
-                  {pair.blocker && <span class="chip bad">{blockerText(pair)}</span>}
-                  {pair.reasons.map((r) => (
-                    <span class={cls("chip", chipClass(r))} title={`${r.points > 0 ? "+" : ""}${r.points} points`}>
-                      {reasonText(r)}
-                    </span>
-                  ))}
-                  {!pair.reasons.length && !pair.blocker && <span class="muted small">nothing in common</span>}
-                </td>
-                <td class="acts" onClick={(e) => e.stopPropagation()}>
-                  {isFixed ? (
-                    <span class="since" title="Pair from an earlier round. It changes only if somebody leaves the program.">
-                      since {roundLabel(p.ctx.fixedPairs.find((f) => f.mentorEmail === mr.id && f.menteeEmail === me.id)?.since ?? 0)}
-                    </span>
-                  ) : (
-                    <button class={cls("icon pin", pair.locked && "on")} title={pair.locked ? "Pinned – stays when re-optimizing. Click to unpin." : "Pin this pair"} onClick={() => p.onToggleLock(me.id)}>
-                      📌
-                    </button>
-                  )}
-                  <button class="small-btn" onClick={() => setSelection({ kind: "pair", menteeId: me.id })}>Edit</button>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-
-      {openMentees.length > 0 && (
-        <div class="card">
-          <h3>Mentees without a mentor ({openMentees.length})</h3>
-          <table class="pairs open-list">
-            <tbody>
-              {openMentees
-                .filter((m) => visible([m.field], `${fullName(m)} ${m.email}`))
-                .map((m) => (
-                  <tr class="clickable" onClick={() => setSelection({ kind: "mentee", menteeId: m.id })}>
-                    <td class="who"><PersonCell person={m} round={p.ctx.firstRound[m.id]} extra={m.nationality} /></td>
-                    <td><Reason r={menteeOpenReason(m, p.mentors, p.pairs, p.forbidden, p.config)} /></td>
-                    <td class="acts">
-                      <button class="small-btn">Find a mentor</button>
-                    </td>
+      <div class="split">
+        <div ref={listRef}>
+          {(view === "all" || view === "new" || view === "look") && (
+            <div class="group">
+              <table class="pairs">
+                <thead>
+                  <tr>
+                    {th("mentor", "Mentor")}
+                    {th("mentee", "Mentee")}
+                    <th class="common">In common</th>
+                    {th("fit", "Fit", "fit-col")}
+                    <th class="state"><span class="sr">State</span></th>
                   </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {freeMentors.length > 0 && (
-        <div class="card">
-          <h3>Mentors without a mentee ({freeMentors.length})</h3>
-          <table class="pairs open-list">
-            <tbody>
-              {freeMentors
-                .filter((m) => visible([m.field], `${fullName(m)} ${m.email}`))
-                .map((m) => {
-                  const places = capacityOf(m, p.config);
-                  return (
-                    <tr class="clickable" onClick={() => setSelection({ kind: "mentor", mentorId: m.id })}>
-                      <td class="who">
-                        <PersonCell person={m} round={p.ctx.firstRound[m.id]} extra={`${places} place${places > 1 ? "s" : ""} free`} />
-                      </td>
-                      <td><Reason r={mentorOpenReason(m, p.mentees, p.pairs, p.forbidden, p.config)} /></td>
-                      <td class="acts">
-                        <button class="small-btn">Give a mentee</button>
+                </thead>
+                <tbody>
+                  {shown.length === 0 && (
+                    <tr class="empty-row">
+                      <td colSpan={5}>
+                        {filtered ? "Nobody fits the search or the program." : view === "new" ? "No new pairs in this round." : view === "look" ? "Nothing left to check." : "No pairs."}
+                        {filtered && <> <button class="link" onClick={() => { setQuery(""); setFilter("all"); }}>Show all</button></>}
                       </td>
                     </tr>
-                  );
-                })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  )}
+                  {shown.map(({ pair, mr, me }, i) => {
+                    const attn = look.get(me.id);
+                    const fix = isFixed(pair);
+                    const n = load.get(mr.id) ?? 0;
+                    const sel = selection?.kind === "pair" && selection.menteeId === me.id;
+                    const pick = () => {
+                      if (review && !review.includes(me.id)) setReview(null);
+                      setSelection({ kind: "pair", menteeId: me.id });
+                    };
+                    return (
+                      <tr key={pair.menteeId} class={cls(fix && "fixed", attn && "attn", sel && "selected")} aria-selected={sel} onClick={pick}>
+                        <td class={cls(!sort && i > 0 && shown[i - 1].mr.id === mr.id && "repeat")}>
+                          <Person person={mr} round={p.ctx.firstRound[mr.id]} sub={[fieldName(mr.field), (n > 1 || n > capacityOf(mr, p.config)) && `${n} mentees`]} />
+                        </td>
+                        <td><Person person={me} round={p.ctx.firstRound[me.id]} sub={[fieldName(me.field), me.nationality]} /></td>
+                        <td class="common">
+                          {inCommon(pair.reasons) || (!attn && <span class="muted">–</span>)}
+                          {attn && <span class="attn-text"><Icon name="warn" size={14} /> {attn.join(", ")}</span>}
+                        </td>
+                        <td class="fit-col"><Fit score={pair.score} /></td>
+                        <td class="state">
+                          {fix ? (
+                            <span title={`Pair since the ${roundLabel(p.ctx.fixedPairs.find((f) => f.mentorEmail === mr.id && f.menteeEmail === me.id)?.since ?? 0).toLowerCase()}. It changes only if somebody leaves.`}><Icon name="lock" size={16} title="Pair from an earlier round" /></span>
+                          ) : (
+                            pair.locked && <span class="pinned" title="Pinned: stays when you match again"><Icon name="pin" size={16} title="Pinned" /></span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-      {p.ctx.missing.length > 0 && (
-        <div class="alert soft">
-          <b>{p.ctx.missing.length} people from the memory are missing in the current export.</b> Nothing changes for them:
-          their pairs stay, they get no mails, and missing mentors get no new mentees. Check in BayernCollab whether the
-          registration was deleted by mistake. If somebody really stops: open the pair (“Edit”) and choose “… left the program”.
-          <div class="chips">
-            {p.ctx.missing.map((m) => (
-              <span class="chip" title={m.email}>{m.role === "mentor" ? "Mentor" : "Mentee"} {m.firstName} {m.lastName}</span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {withdrawnPeople.length > 0 && (
-        <div class="card">
-          <h3>Withdrawn ({withdrawnPeople.length})</h3>
-          <p class="muted small">These people are not matched. Their partners get a new partner in this round, or an info mail.</p>
-          <div class="chips">
-            {withdrawnPeople.map((x) => (
-              <span class="chip bad" title={x.email}>
-                {x.role === "mentor" ? "Mentor" : "Mentee"} {fullName(x)}
-                <button class="chip-x text" onClick={() => p.onReactivate(x.id)}>take back in</button>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Stays at the bottom of the window while the list scrolls by. */}
-      <div class="action-bar">
-        <span class="muted small">
-          <b>{stats.matched}/{stats.mentees}</b> mentees with a mentor
-          {look.size > 0 && (
+          {view === "open" && (
             <>
-              {" · "}
-              <button class="link small warn-link" onClick={() => setView("look")}>{look.size} need a look</button>
+              <OpenList
+                title="Mentees without a mentor" empty="Every mentee has a mentor."
+                people={openMentees.filter((m) => visible([m.field], `${fullName(m)} ${m.email}`))} total={openMentees.length}
+                selectedId={selectedId} firstRound={p.ctx.firstRound}
+                sub={(m) => [fieldName(m.field), m.nationality]}
+                reason={(m) => menteeOpenReason(m as Mentee, p.mentors, p.pairs, p.forbidden, p.config)}
+                onSelect={(m) => setSelection({ kind: "mentee", menteeId: m.id })}
+              />
+              <OpenList
+                title="Mentors without a mentee" empty="Every mentor has a mentee."
+                people={freeMentors.filter((m) => visible([m.field], `${fullName(m)} ${m.email}`))} total={freeMentors.length}
+                selectedId={selectedId} firstRound={p.ctx.firstRound}
+                sub={(m) => [fieldName(m.field), people(capacityOf(m as Mentor, p.config), "place")]}
+                reason={(m) => mentorOpenReason(m as Mentor, p.mentees, p.pairs, p.forbidden, p.config)}
+                onSelect={(m) => setSelection({ kind: "mentor", mentorId: m.id })}
+              />
             </>
           )}
-          {locked > 0 && ` · ${locked} pinned`}
-        </span>
-        <button class="primary" onClick={p.onNext}>Continue to mails & result</button>
+
+          {view === "left" && (
+            <>
+              <div class="group">
+                {!withdrawn.length && <div class="row"><span class="row-sub">Nobody left the program.</span></div>}
+                {withdrawn.map((x) => (
+                  <div class="row">
+                    <span class="row-text">
+                      <span class="row-title">{fullName(x)}</span>
+                      <span class="row-sub">{x.role === "mentor" ? "Mentor" : "Mentee"}, {x.email}</span>
+                    </span>
+                    <button onClick={() => p.onReactivate(x.id)}>Take back in</button>
+                  </div>
+                ))}
+              </div>
+              <p class="group-foot">They are not matched. Their partners get a new partner in this round, or an info mail.</p>
+            </>
+          )}
+        </div>
+
+        <aside class={cls("inspector", selection && "open")}>
+          {selection ? (
+            <PairPanel
+              key={`${selection.kind}:${selectedId}`}
+              selection={selection}
+              review={reviewInfo}
+              attention={selection.kind === "pair" ? lookAll.get(selection.menteeId) : undefined}
+              mentors={p.mentors}
+              mentees={p.mentees}
+              pairs={p.pairs}
+              fixed={p.fixed}
+              forbidden={p.forbidden}
+              config={p.config}
+              ctx={p.ctx}
+              load={load}
+              onClose={() => {
+                setReview(null);
+                setSelection(null);
+              }}
+              onAssign={(menteeId, mentorId) => {
+                p.onAssign(menteeId, mentorId);
+                if (view === "open") setView("all");
+                setSelection({ kind: "pair", menteeId });
+              }}
+              onSetMentee={(mentorId, newMenteeId, replaceId) => {
+                p.onSetMentee(mentorId, newMenteeId, replaceId);
+                if (view === "open") setView("all");
+                if (review && !review.includes(newMenteeId)) setReview(review.map((id) => (id === replaceId ? newMenteeId : id)));
+                setSelection({ kind: "pair", menteeId: newMenteeId });
+              }}
+              onUnassign={(menteeId) => {
+                p.onUnassign(menteeId);
+                if (review) advance(menteeId);
+                else setSelection(null);
+              }}
+              onToggleLock={p.onToggleLock}
+              onWithdraw={(id) => {
+                p.onWithdraw(id);
+                setReview(null);
+                setSelection(null);
+              }}
+            />
+          ) : (
+            <div class="inspector-empty">
+              <Icon name="pair" size={30} />
+              <p>{view === "open" ? "Select a person to find a partner." : "Select a pair to see both people, why they fit, and to change it."}</p>
+            </div>
+          )}
+        </aside>
       </div>
 
-      {selection && (
-        <PairPanel
-          selection={selection}
-          mentors={p.mentors}
-          mentees={p.mentees}
-          pairs={p.pairs}
-          fixed={p.fixed}
-          forbidden={p.forbidden}
-          config={p.config}
-          ctx={p.ctx}
-          load={load}
-          onClose={() => setSelection(null)}
-          onAssign={(menteeId, mentorId) => {
-            p.onAssign(menteeId, mentorId);
-            setSelection({ kind: "pair", menteeId });
-          }}
-          onSetMentee={(mentorId, newMenteeId, replaceId) => {
-            p.onSetMentee(mentorId, newMenteeId, replaceId);
-            setSelection({ kind: "pair", menteeId: newMenteeId });
-          }}
-          onUnassign={(menteeId) => {
-            p.onUnassign(menteeId);
-            setSelection(null);
-          }}
-          onToggleLock={p.onToggleLock}
-          onWithdraw={(id) => {
-            p.onWithdraw(id);
-            setSelection(null);
-          }}
-        />
-      )}
-    </section>
-  );
-}
-
-function Stat({ value, label, good, warn, onClick }: { value: string | number; label: string; good?: boolean; warn?: boolean; onClick?: () => void }) {
-  return (
-    <div class={cls("stat", good && "good", warn && "warn", onClick && "clickable")} onClick={onClick} role={onClick ? "button" : undefined}>
-      <div class="v">{value}</div>
-      <div class="l">{label}</div>
+      {rules && <RulesSheet config={p.config} onConfig={p.onConfig} onClose={() => setRules(false)} />}
     </div>
   );
 }
 
-function Reason({ r }: { r: OpenReason }) {
-  return <span class={cls("open-reason", r.actionable && "actionable")}>{r.text}</span>;
-}
-
-function PersonCell({ person, extra, warn, round }: { person: Mentor | Mentee; extra?: string; warn?: string; round?: number }) {
+function Person({ person, sub, round }: { person: Mentor | Mentee; sub: (string | false | null | undefined)[]; round?: number }) {
   return (
     <div class="person">
       <div class="name">
         {fullName(person)}
-        {person.comments && (
-          <span class="comment" title={person.comments}>💬</span>
-        )}
-        {person.wantsSameGender && <span class="tag" title={`Wants a ${person.role === "mentee" ? "mentor" : "mentee"} of the same gender`}>♀♂</span>}
-        {person.role === "mentee" && person.wantsGermanSpeaker && <span class="tag" title="Wants a German-speaking mentor">DE</span>}
-        {(round ?? 0) > 0 && <span class="tag late" title="Registered after the main round">{roundLabel(round!)}</span>}
+        {person.comments && <span class="comment" title={person.comments}><Icon name="comment" size={14} title="Has a comment" /></span>}
+        {(round ?? 0) > 0 && <span class="tag" title="Registered after the main round">{roundLabel(round!)}</span>}
       </div>
-      <div class="sub">
-        {fieldName(person.field)}
-        {person.studyProgram && ` · ${person.studyProgram}`}
-      </div>
-      {extra && <div class="sub">{extra}</div>}
-      {warn && <div class="sub warn">{warn}</div>}
+      <div class="sub">{sub.filter(Boolean).join(", ")}</div>
     </div>
+  );
+}
+
+function OpenList(p: {
+  title: string;
+  empty: string;
+  people: (Mentor | Mentee)[];
+  total: number;
+  selectedId: string;
+  firstRound: Record<string, number>;
+  sub: (m: Mentor | Mentee) => (string | false | null | undefined)[];
+  reason: (m: Mentor | Mentee) => OpenReason;
+  onSelect: (m: Mentor | Mentee) => void;
+}) {
+  return (
+    <section class="group-wrap open-list">
+      <div class="group-head"><h2>{p.title} <span class="count">{p.total}</span></h2></div>
+      <div class="group">
+        {!p.people.length && <div class="row"><span class="row-sub">{p.total ? "Nobody fits the search or the program." : p.empty}</span></div>}
+        {p.people.map((m) => {
+          const r = p.reason(m);
+          const sel = p.selectedId === m.id;
+          return (
+            <button class={cls("row nav", sel && "selected")} aria-selected={sel} onClick={() => p.onSelect(m)}>
+              <span class="row-text"><Person person={m} round={p.firstRound[m.id]} sub={p.sub(m)} /></span>
+              <span class={cls("open-reason", r.actionable && "actionable")}>{r.text}</span>
+              <Icon name="forward" size={16} />
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }

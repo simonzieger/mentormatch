@@ -9,10 +9,22 @@ This guide is for the people who run the programs. You need no technical knowled
 
 1. **Get the app.** Open the [latest release](https://github.com/simonzieger/mentormatch/releases/latest) and download **`MentorMatch.html`** (under *Assets*). Put it into your team folder.
 2. **Open it.** Double-click the file. It opens in your browser (Chrome, Edge, Firefox or Safari). Nothing to install. No data leaves your computer.
-3. **Practice.** Click **Try it with demo data**. You get invented people and can try everything. Nothing is sent.
+3. **Practice.** Click **Practice with demo data**. You get invented people and can try everything. Nothing is sent.
 4. **Read** *Your semester at a glance* below. It says what to do when.
 
-The app also has a short guide inside: click **? Guide** at the top right.
+The app also has a short guide inside: click **Guide** at the top right. It opens at the task you are in.
+
+---
+
+## How the app is built
+
+![Start screen](screenshot-start.png)
+
+- **Start screen:** choose one of four tasks. The app then asks only for the files this task needs.
+- **Bar at the top:** it shows the steps. The blue button at the right is always the next step. A click on *MentorMatch* goes back to the start screen; your work stays open.
+- **Menu with three dots:** more actions. The one in the bar saves and loads your settings.
+- **Undo:** in the matching you can take back every change (arrow button, or Ctrl/⌘ + Z).
+- The app is light or dark, like your computer.
 
 ---
 
@@ -47,7 +59,7 @@ The app also has a short guide inside: click **? Guide** at the top right.
 | **Main round** | The first matching of a semester, after the registration deadline. Everybody gets a mail. |
 | **Late round** | Every matching after the main round. Existing pairs stay. Only changes get a mail. |
 | **Needs a look** | The pairs with a problem, e.g. different subjects or a wish that is not met. Only these need your check. |
-| **Pin 📌** | Keeps a pair when you let the app re-calculate the rest. |
+| **Pin** | Keeps a pair when you match the rest again. |
 | **Outlook package** | A download that puts all mails into Outlook as drafts. You check them, then send all at once. |
 | **Test mode** | Every mail goes to your own address instead of the participants. For a safe try with real data. |
 
@@ -67,28 +79,30 @@ Participants correct their data themselves: logged in with *Edit* on the registr
 
 ## Main round (once per semester, after the registration deadline)
 
-![Load step](screenshot-import.png)
+![Files](screenshot-import.png)
 
-1. Open `MentorMatch.html` and drop the export(s) into the window. The app chooses **Main round** by itself.
-2. Check the box at the top: it says *Main round*. If it warns that a round was already saved in this browser, you probably want a late round instead.
-3. Check **Semester** (new form) or the date under **Use only current registrations** (old forms). The export contains all semesters; the app suggests the current one.
-4. If a yellow box appears (unknown subject area, possible duplicates), follow its instructions.
-5. **Continue to matching.** Click **Needs a look**: it lists only the pairs with a problem – another field (Math↔Informatics), a same-gender or German wish not met, a mentor who arrives 2+ weeks after the mentee, or a mentor over capacity. Often there is no better partner; then keep the pair. Each pair shows why it was made (green = in common, orange = problem).
-   - **Click a pair** (or *Edit*). A panel opens with both people in detail:
-     - **Change mentor** – a list of fitting mentors with free places, best first. *Choose* makes the change and pins it.
-     - **Change mentee** – the same from the mentor's side. Mentees without a mentor come first. If you pick a mentee who already has a mentor, the two mentors **swap** (the panel says exactly what happens before you click). If the mentor has a free place, you can also *add* the mentee as an extra one.
-     - **Release this pair** – both stay in the program; the mentee moves to *Mentees without a mentor*.
-     - **… left the program** – see *Somebody leaves* below.
-   - **📌** in the table pins a pair: it stays when you click *Re-optimize the rest*.
-   - Every change shows a notice at the bottom with **Undo**.
-   - Mentees without a mentor: click *Find a mentor*. Mentors without a mentee: click the name → *Give … a mentee*.
-   ![Matching step with "Needs a look"](screenshot-matching.png)
+1. Open `MentorMatch.html`, choose **Main round** and drop the export(s) into the window. (You can also drop them on the start screen; the app then finds the task.)
+2. **Check the numbers.** *Found in the export* shows how many mentors and mentees count, and for which semester. The export contains all semesters; the app suggests the current one. With the old forms, you choose a date instead.
+3. If a yellow note appears (unknown subject area, wrong file, a round that was already saved), follow it. The table *If something looks wrong* below explains them.
+4. **Continue to matching.** The list shows all pairs, with what they have in common. Click a pair to see both people side by side.
 
-6. **Continue to mails & result.** The page has two steps:
-   - **① Send the mails** – download the Outlook package (see *Sending many mails* below). Check the line above it: the mails name the semester; if the app suggests another one, click *Use …*.
-   - **② Save the result Excel** – put it into the team folder. A green tick shows the file name. If you change something afterwards, the app asks you to save again.
+   ![Matching](screenshot-matching.png)
 
-   ![Mails & result](screenshot-mails.png)
+5. **Review the pairs with a problem.** Click **Review**. The app shows them one after the other: another field (Math and Informatics), a wish for the same gender or for German that is not met, a mentor who arrives two weeks or more after the mentee, or a mentor with too many mentees. For each pair:
+   - **Keep pair** – it is fine. Often there is no better partner. The next one opens.
+   - **Change mentor** – a list of fitting mentors with a free place, best first. *Choose* makes the change.
+   - **Change mentee** – the same from the mentor's side. Mentees without a mentor come first. If you choose a mentee who already has a mentor, the two mentors **swap**; the list says what happens before you click. If the mentor has a free place, you can also *add* the mentee.
+
+   Pairs you keep or choose are pinned: they stay when you match the rest again. You can also pin a pair by hand.
+6. **Without a match** lists the people without a partner, and why. Click a person to find a partner.
+7. **Continue to mails.** The page has three parts:
+   - **Check the mails** – which mails go out, the semester in the text, the texts and the sender, and the test mode.
+   - **Send the mails** – with the Outlook package (see *Sending many mails* below) or one by one.
+   - **Save the result** – click **Save result Excel** and put the file into the team folder. If you change something afterwards, the app asks you to save again. Then click **Finish**.
+
+   ![Mails](screenshot-mails.png)
+
+More in the matching: **Rules…** changes how the app matches. The menu with the three dots at the list has *Match again, keep pinned pairs* and *Remove all my changes*. The menu in the details has *Release this pair*: both stay in the program, and this pair is not suggested again.
 
 If you close the browser tab with a result that is not saved, the browser asks first.
 
@@ -100,20 +114,19 @@ Everybody gets a mail: matches, and rejections for people without a partner.
 
 Use it when new people register, or when somebody withdraws. Also for a single person.
 
-1. Drop the **new** export (one file with the new registration page, two with the old pages) **and** the **newest result Excel**. The app switches to **Late round** by itself. (If you drop several result Excels, it takes the newest.)
-2. If the box says *Main round was chosen because no result Excel was dropped*: you forgot the Excel – drop it too.
-3. Check the box *Memory loaded*: it shows the state of the file (round, date, time). New people are counted.
-4. Matching: pairs from earlier rounds stay as they are. Only new people and free places are matched.
+1. Choose **Late round**. Drop the **new** export (one file with the new registration page, two with the old pages) **and** the **newest result Excel**. (If you drop several result Excels, the app takes the newest.)
+2. Check the line *Newest result Excel*: it shows the round, the date and the time of the file. Below it, the app counts the new people.
+3. Matching: pairs from earlier rounds stay as they are. Only new people and free places are matched.
    **On-time registrations come first**, then earlier late registrations, then newer ones.
-   The table first shows only **New in this round**; *All pairs* shows the rest.
-5. Send the mails. **Only changes get a mail** – nobody gets the same news twice.
-6. **Save result Excel** (new version).
+   The list first shows only **New pairs**; *All pairs* shows the rest.
+4. Send the mails. **Only changes get a mail** – nobody gets the same news twice.
+5. **Save result Excel** (new version).
 
 ### Somebody leaves
 
-In step 2, click the pair and choose **Mentor/Mentee … left the program**, then confirm.
+In the matching, click the pair. Open the menu with the three dots in the details, choose **Mentor/Mentee … left the program**, and confirm.
 - Only their partner is affected: a new partner in the same round if possible, and always a short info mail. All other pairs stay.
-- The person stays out in all later rounds. *take back in* under *Withdrawn* reverses it; *Undo* works too.
+- The person stays out in all later rounds. *Take back in* under *Left the program* reverses it; *Undo* works too.
 
 **Corrections:** participants correct their data with *Edit* on the registration page (when logged in) or by registering again with the same email – the app always uses the **last** registration (also if they switched between mentor and mentee). After the matching, a new registration does not change an existing pair.
 
@@ -123,11 +136,12 @@ A person who is simply missing in the export is **not** treated as withdrawn. No
 
 ## Broadcast mail (e.g. invitation to a get-together)
 
-1. Choose **Broadcast mail** and drop the **newest result Excel**. (After a round you can also click *Write a broadcast mail* in step 3.)
-2. Choose recipients: role, status (matched / no match / withdrawn), program.
+1. Choose **Broadcast mail** and drop the **newest result Excel**. (After a round you can also click *Write a broadcast mail* below the result.)
+2. Choose who gets it: role, with or without a match, program.
 3. Write the text. Replace `[DATE]`, `[TIME]`, `[PLACE]`.
    - `{{firstName}}` → the person's first name.
    - `{{#matched}}…{{/matched}}` → only for people with a partner. `{{^matched}}…{{/matched}}` → only for people without.
+   - The preview shows the finished mail. *Next* shows the next person.
 4. Send with the **Outlook package** (below).
 
 ---
@@ -137,14 +151,14 @@ A person who is simply missing in the export is **not** treated as withdrawn. No
 1. Choose **Certificates** and drop the **newest result Excel**.
 2. All mentors who have a mentee are ticked. Tick or untick single mentors (e.g. somebody whose mentee left).
 3. Type the signer's name, check the function and place, and choose the **signature as a PNG** (transparent or white background). Optional: the **logo** of your school (PNG or JPG) – it appears top right.
-4. Click **Preview the first certificate**. If the semester line asks *Right semester?*, fix it.
-5. **Outlook package** – each draft has the mentor's PDF attached. Check, then type SEND.
+4. The certificate is shown at the right and follows your changes. Click a name to see that person's certificate.
+5. If the app asks *Is this the right semester?*, correct it. Then download the **Outlook package** – each draft has the mentor's PDF attached. Check, then type SEND.
 
 The PDFs are **locked** (can be printed, not changed); untick *Lock the PDF* if you need open files.
 
-**Digital signature (better than the lock):** under *Digital signature* choose your personal certificate file (.p12 or .pfx, e.g. from the TUM certificate service) and type its password → *Use*. Every PDF is then digitally signed: PDF readers show who signed, and every change breaks the signature. The file and the password are never stored – after a reload, choose them again.
+**Digital signature (better than the lock):** at *Digital signature* choose your personal certificate file (.p12 or .pfx, e.g. from the TUM certificate service) and type its password → *Use*. Every PDF is then digitally signed: PDF readers show who signed, and every change breaks the signature. The file and the password are never stored – after a reload, choose them again.
 
-**Set up once:** signer, function, texts, signature image and logo are kept in the browser. To use them on another computer or give them to a colleague: *Settings: save to a file* at the bottom of the page, and there *load from a file*. The texts of the certificate and of the mail can be changed under *Edit the certificate and the mail*; the footer can hold your full contact details. *Other ways* gives the same mails as .eml drafts, or only the PDFs (e.g. to print them). The signature is stored in the browser only if you tick *Remember*.
+**Set up once:** signer, function, texts, signature image and logo are kept in the browser. To use them on another computer or give them to a colleague: *Save settings to a file* in the menu at the top right, and there *Load settings from a file…*. The texts of the certificate and of the mail can be changed with *Edit text…*; the footer can hold your full contact details. *Draft files* gives the same mails as .eml files, *Only the PDFs* gives the certificates (e.g. to print them). The signature is stored in the browser only if *Remember the signature* is on.
 
 ---
 
@@ -160,7 +174,7 @@ Works with **classic Outlook on Windows**.
 4. Back in the black window, type **SEND** and press Enter. All drafts in that folder are sent.
 5. In the app, click **Save result Excel**.
 
-No classic Outlook? Use **Open** for each mail (fine up to ~50), the `.eml` drafts, or the Word mail merge (broadcast only).
+No classic Outlook? Choose **One by one** and use *Open* for each mail (fine up to ~50), **Draft files** (`.eml`), or **Word** (broadcast only).
 
 ---
 
@@ -168,31 +182,32 @@ No classic Outlook? Use **Open** for each mail (fine up to ~50), the `.eml` draf
 
 | You see | Do this |
 |---|---|
-| *Column not found* | Choose the right column in the list. The app remembers it. |
+| *Column not found* | Open *Columns* below and choose the right column. The app remembers it. |
 | *Subject area unknown* | Choose the field for each value once. |
 | *Same name, different email* | If it is the same person, delete one registration in BayernCollab. |
-| *New email address?* | If it is the same person, click *Same person – use the new address*. |
+| *New email address?* | If it is the same person, click *Same person, use the new address*. |
 | *Is this the newest result Excel?* | Load the file with the latest date and time. |
-| *Older than 5 months* | Wrong semester? For a new semester, choose *Main round*. |
+| *This Excel is older than 5 months* | Wrong semester? For a new semester, choose *Main round*. |
 | *Hobbies cannot be compared* | Only with the old mentor page: it exports hobby IDs. The new registration page does not have this problem. |
-| A mail bounces | Correct the address in BayernCollab. In the next late round, confirm *Same person*. |
-| *Right semester?* | The mail text names another semester than the data. Click *Use …*, or fix it under *Edit templates & sender*. |
+| A mail bounces | Correct the address in BayernCollab. In the next late round, click *Same person, use the new address*. |
+| *Is this the right semester?* | The mail text names another semester than the data. Click *Change to …*, or type it under *Edit texts…* › *Sender*. |
+| *All fitting mentors are full* | Nobody has a free place. You can still choose a mentor, but ask this person first. |
 | *Is this really a new semester?* | A round was already saved in this browser. For new registrations, choose *Late round* and drop the newest result Excel. |
 | *… does not look like a registration export* | You dropped another file. Use the BayernCollab export. |
 
 ## Test with real data first (test mode)
 
-In *Mails & result* or *Broadcast*, click **Test mode** and type your own address. Now **every** mail goes to you; the subject starts with `[TEST]`, and the first line names the real recipients. Participants get nothing.
+Turn on **Test mode** (in *Mails*, *Broadcast* and *Certificates*) and type your own address. Now **every** mail goes to you; the subject starts with `[TEST]`, and the first line names the real recipients. Participants get nothing.
 
 - Keep the exports unchanged. (Do not replace all addresses with one test address: the app knows people by their address, so it would see only one person.)
-- To get only a few test mails: untick mail types in *Mails of this round*, or delete most drafts in Outlook before you type SEND.
+- To get only a few test mails: turn off mail types under *Check the mails*, or delete most drafts in Outlook before you type SEND.
 - A result Excel saved in test mode ends with `_TEST`. Do not use it for a real round.
-- Test mode is off again after a reload. For the real sending, click *Turn off*.
+- Test mode is off again after a reload. For the real sending, turn it off.
 
 ## Practice a late round
 
-1. *Try it with demo data* → check the matching → save the result Excel.
-2. Reload the page, choose **Late round**, click **Practice: demo exports with late registrations**, and drop the Excel from step 1.
+1. *Practice with demo data* → check the matching → save the result Excel.
+2. Reload the page, choose **Late round**, click **Use demo registrations from September**, and drop the Excel from step 1.
 3. Five mentees and two mentors registered late. Try *… left the program* on a pair and look at the mails.
 
 ---
@@ -203,9 +218,9 @@ In *Mails & result* or *Broadcast*, click **Test mode** and type your own addres
 
 **Is any data uploaded?** No. The app reads the files only in your browser. The result Excel contains personal data – keep it in an approved team folder.
 
-**I use a Mac / no classic Outlook.** The Outlook package needs classic Outlook on Windows. On a Mac, use *Open* for each mail (fine up to about 50 mails) or the `.eml` drafts under *Other ways*.
+**I use a Mac / no classic Outlook.** The Outlook package needs classic Outlook on Windows. On a Mac, choose *One by one* and use *Open* for each mail (fine up to about 50 mails), or *Draft files*.
 
-**A new version of MentorMatch came out.** Download the new `MentorMatch.html` from the [releases](https://github.com/simonzieger/mentormatch/releases) and use it instead of the old one. Your result Excels keep working. Your settings (templates, signature, logo) are kept by the browser; to be safe, click *Settings: save to a file* at the bottom of the page before you change, and *load from a file* afterwards.
+**A new version of MentorMatch came out.** Download the new `MentorMatch.html` from the [releases](https://github.com/simonzieger/mentormatch/releases) and use it instead of the old one. Your result Excels keep working. Your settings (templates, signature, logo) are kept by the browser; to be safe, click *Save settings to a file* in the menu at the top right before you change, and *Load settings from a file…* afterwards.
 
 **I lost the newest result Excel.** Look in the team folder and ask your colleagues first. If it is really gone, load the newest file you still have. The app does not know the rounds after it: people matched then can be matched again and get mails again. So use **Test mode** first and compare with the sent mails in Outlook.
 

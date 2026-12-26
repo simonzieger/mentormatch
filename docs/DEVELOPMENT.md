@@ -18,7 +18,7 @@ npm run sample      # regenerate the invented demo exports in sample/
 npm run form-page   # regenerate docs/bayerncollab-page.xml (the BayernCollab registration page)
 ```
 
-Try every change with the demo data: *Try it with demo data* (main round), save the result Excel, then *Late round* → *Practice: demo exports with late registrations* + that Excel.
+Try every change with the demo data: *Practice with demo data* (main round), save the result Excel, then *Late round* → *Use demo registrations from September* + that Excel.
 
 ---
 
@@ -47,6 +47,27 @@ exports ─► importer.toPeople ─► rounds.prepareRound (+ memory) ─► ro
                 rounds.planMails ─► email.buildDrafts ─► outlook / eml / mailto
                 rounds.nextState ─► exporter.buildWorkbook ─► result Excel (= memory)
 ```
+
+### The interface
+
+The design follows Apple's Human Interface Guidelines, so it feels like a program of the computer: system font, one accent colour, groups like in the system settings, light and dark mode. Keep these rules when you add something:
+
+- **One next step.** Every screen has one primary button, and it is always at the right of the bar at the top (`next` in `App.tsx`). Nothing important sits only at the bottom of a page.
+- **Show little, offer more.** Rare actions go into the menu with the three dots, details into the panel beside the list, long texts into a sheet.
+- **Everything can be undone.** Call `remember()` before a change of the pairs. Ask first (`Confirm`) only if something is lost.
+- **Colour has a meaning:** blue is an action, orange needs attention, green is done, red removes something. An icon or a text always says the same as the colour.
+- Colours are variables at the top of `styles.css`, with a second set for dark mode. Never write a colour directly.
+
+| File in `src/ui/` | Content |
+|---|---|
+| `App.tsx` | state, bar at the top, drag and drop, undo |
+| `StartScreen.tsx`, `tasks.ts` | start screen, the four tasks |
+| `ImportStep.tsx` | step *Files* |
+| `MatchStep.tsx`, `PairPanel.tsx`, `RulesSheet.tsx` | step *Matching*: list and review, details of a pair, rules |
+| `ExportStep.tsx`, `BroadcastStep.tsx`, `CertificateStep.tsx` | mails and result, broadcast, certificates |
+| `send.tsx` | shared parts for sending: mail list, test mode, text editor |
+| `kit.tsx`, `icons.tsx`, `styles.css` | building blocks (group, row, switch, menu, sheet, question), line icons, styles |
+| `Guide.tsx` | the short guide in the app; keep it in step with USER-GUIDE.md |
 
 ---
 
@@ -91,11 +112,12 @@ The new registration page ([BAYERNCOLLAB-FORM.md](BAYERNCOLLAB-FORM.md)) fixes t
 - `npm test` must pass before every commit. The tests cover normalization, scoring, the solver, rule order, all round scenarios, the memory format (write and read back), mails, broadcast and the Outlook package.
 - New logic gets a test next to its module (`*.test.ts`).
 - The UI has no automated tests. Check changes by hand with the demo data, in Chrome or Edge and in Safari. Before a release, click through once (10 minutes):
-  1. *Try it with demo data* → matching → change a pair, undo it → mails & result → Outlook package and result Excel download.
-  2. Reload → *Late round* → *Practice: demo exports with late registrations* + the result Excel from 1 → mark one person as left → only the changes get mails → save.
+  1. *Practice with demo data* → matching → *Review* (keep one pair, change one, undo) → mails → Outlook package and result Excel download.
+  2. Reload → *Late round* → *Use demo registrations from September* + the result Excel from 1 → mark one person as left → only the changes get mails → save.
   3. *Broadcast mail* and *Certificates* with the newest result Excel (certificates: a test signature PNG, preview).
   4. *Test mode* on: the subject starts with `[TEST]`, every mail goes to the test address.
-  5. The browser console shows no errors.
+  5. Look at every screen once in dark mode and in a narrow window.
+  6. The browser console shows no errors.
 - The Outlook package (`io/outlook.ts`) can only be tested on Windows with classic Outlook (tested successfully in December 2026). After a change to it, test again with the app's **test mode**, so all mails go to your own address.
 
 ---

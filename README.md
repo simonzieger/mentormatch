@@ -10,7 +10,7 @@ It reads the registration exports from BayernCollab (Confluence), matches intern
 
 ## Documentation
 
-- **[User guide](docs/USER-GUIDE.md)** – **start here** if you run the programs: quick start, the semester at a glance, every step with pictures. A short version is inside the app (*? Guide*).
+- **[User guide](docs/USER-GUIDE.md)** – **start here** if you run the programs: quick start, the semester at a glance, every step with pictures. A short version is inside the app (*Guide* at the top right).
 - **[Documentation](docs/DOCUMENTATION.md)** – problem, process, rules, algorithm, memory format, mails, edge cases, development.
 - **[Registration page](docs/BAYERNCOLLAB-FORM.md)** – the new BayernCollab page: one form for mentors and mentees.
 - **[Form recommendations](docs/FORM-RECOMMENDATIONS.md)** – background: the problems of the old two forms.
@@ -20,16 +20,17 @@ It reads the registration exports from BayernCollab (Confluence), matches intern
 
 - **Import** of the raw BayernCollab exports (xlsx/csv): column detection, repair of export quirks, filter for the current semester, duplicate handling.
 - **Matching with strict rules:** same field first; Math ↔ Informatics only if necessary; ECE only with ECE; a mentor gets a 2nd mentee only if nothing else works; on-time registrations before late ones.
-- **Explainable pairs:** every pair shows why it was made. *Needs a look* lists only the pairs with a problem. Change, swap, pin or release pairs by hand (with undo) and re-optimize the rest.
+- **Explainable pairs:** every pair shows why it was made. *Review* goes through the pairs with a problem, one after the other. Change, swap, pin or release pairs by hand (with undo) and match the rest again.
 - **Rounds with memory:** the result Excel remembers who is matched with whom, since when, who was told what and who withdrew. Late rounds keep existing pairs and send mails only for changes. Every save is a new version.
 - **Mails:** personal templates for matches, rejections, withdrawals and broadcasts. Send many at once with the **Outlook package** (drafts in Outlook, check, send all), or one by one.
 - **Safety checks** for stale files, a second main round, a wrong semester in the mails, unsaved results, changed email addresses, people registered twice or in both roles.
 - **Certificates:** a formal PDF certificate of participation for each mentor, with signature image and logo, locked or digitally signed with a personal certificate, sent as an attachment.
+- **Easy to use:** a start screen with four tasks, one next step at a fixed place, light and dark mode, full keyboard use.
 - **Demo data** for a main round and a late round, to practice without real people.
 
-| Load | Mails & result | Broadcast |
+| Files | Mails | Broadcast |
 |---|---|---|
-| ![Load](docs/screenshot-import.png) | ![Mails](docs/screenshot-mails.png) | ![Broadcast](docs/screenshot-broadcast.png) |
+| ![Files](docs/screenshot-import.png) | ![Mails](docs/screenshot-mails.png) | ![Broadcast](docs/screenshot-broadcast.png) |
 
 ## How the matching works
 

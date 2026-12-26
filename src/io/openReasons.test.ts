@@ -21,9 +21,9 @@ describe("why somebody is open", () => {
 
   it("a free fitting mentor exists (after manual changes)", () => {
     expect(menteeOpenReason(zeynep, [max], [], new Set(), config)).toEqual({
-      text: "Max has a free place – click to assign, or Re-optimize the rest", actionable: true,
+      text: "Max has a free place. Click to match them", actionable: true,
     });
-    expect(mentorOpenReason(max, [zeynep], [], new Set(), config).text).toBe("Zeynep has no mentor yet – click to assign, or Re-optimize the rest");
+    expect(mentorOpenReason(max, [zeynep], [], new Set(), config).text).toBe("Zeynep has no mentor yet. Click to match them");
   });
 
   it("names mentors of the same field first", () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import * as XLSX from "xlsx-js-style";
 import { makePair, pairKey, resolveConfig } from "../engine/match";
 import { DEFAULT_CONFIG, type Field, type MatchConfig, type Mentee, type Mentor, type Pair } from "../engine/types";
@@ -31,7 +31,11 @@ import { ExportStep } from "./ExportStep";
 import { applyMenteeChange, planMenteeChange } from "../io/manual";
 import { Guide } from "./Guide";
 import { ImportStep } from "./ImportStep";
+import { Icon } from "./icons";
+import { Confirm, Menu, Note } from "./kit";
 import { MatchStep } from "./MatchStep";
+import { StartScreen } from "./StartScreen";
+import { taskOf } from "./tasks";
 import { cls, download, isMemoryOnly, loadJson, nowTime, saveJson, today, usePersistent, type RoundMode } from "./util";
 
 type Step = 1 | 2 | 3 | 4 | 5;
@@ -66,13 +70,15 @@ function useStoredImage(key: string): [StoredImage | null, (v: StoredImage | nul
 
 export function App() {
   const [step, setStep] = useState<Step>(1);
+  /** The start screen with the four tasks. The work of the open task stays in the background. */
+  const [home, setHome] = useState(true);
   const [showGuide, setShowGuide] = useState(false);
-  // First visit in this browser: a short hint to the guide and the demo.
-  const [welcome, setWelcome] = useState(() => !loadJson<boolean>("welcomed", false));
-  const closeWelcome = () => {
-    setWelcome(false);
-    saveJson("welcomed", true);
-  };
+  const [askTask, setAskTask] = useState<RoundMode | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const settingsInput = useRef<HTMLInputElement>(null);
+  // Every screen starts at its top.
+  useEffect(() => window.scrollTo(0, 0), [step, home]);
   const [sheets, setSheets] = useState<Partial<Record<Role, Sheet>>>({});
   const [sinceChoice, setSinceChoice] = useState<Date | null | undefined>(undefined); // undefined = automatic
   // Forms with a semester field: filter by semester instead of by date. undefined = automatic, null = all.
@@ -102,9 +108,12 @@ export function App() {
   const [pairs, setPairs] = useState<Pair[]>([]);
   const [forbidden, setForbidden] = useState<Set<string>>(new Set());
   // Undo for manual changes in step 2, and a short notice with an "Undo" button.
-  type Snapshot = { pairs: Pair[]; forbidden: Set<string>; withdrawnNow: Set<string>; reactivated: Set<string> };
+  type Snapshot = { pairs: Pair[]; forbidden: Set<string>; withdrawnNow: Set<string>; reactivated: Set<string>; checked: Set<string> };
   const [history, setHistory] = useState<Snapshot[]>([]);
-  const [toast, setToast] = useState<{ text: string; id: number } | null>(null);
+  const [toast, setToast] = useState<{ text: string; id: number; undo?: boolean } | null>(null);
+  /** Pairs (pairKey) that a person looked at and kept, or chose by hand. A changed pair has a new key and counts as new. */
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const say = (text: string) => setToast({ text, id: Date.now() });
   // Finishing the round: were the mails sent out, and which result was saved last?
   const [mailsOut, setMailsOut] = useState(false);
   const [saved, setSaved] = useState<{ file: string; sig: string } | null>(null);
@@ -117,7 +126,6 @@ export function App() {
   // Test mode: all mails to one address. Not stored – a reload turns it off.
   const [testTo, setTestTo] = useState("");
 
-  const [notice, setNotice] = useState("");
   // ---------------------------------------------------------------- settings file
   /** All settings in one file: to move them to another computer or give them to a colleague. */
   function exportSettings() {
@@ -150,10 +158,9 @@ export function App() {
       if (d.mappingMentee) saveJson("mapping:mentee", d.mappingMentee);
       if (d.fieldValues) setFieldValues(d.fieldValues);
       setError("");
-      setNotice(`Settings loaded from “${f.name}”.`);
+      say(`Settings loaded from “${f.name}”.`);
     } catch (e) {
-      setError(`Settings could not be loaded: ${(e as Error).message}`);
-      setStep(1);
+      say(`The settings could not be loaded. ${(e as Error).message}`);
     }
   }
 
@@ -214,13 +221,14 @@ export function App() {
     setSaved(null);
     setForbidden(new Set());
     setHistory([]);
-    setToast(null);
+    setChecked(new Set());
     setWithdrawnNow(new Set());
     setReactivated(new Set());
     rerun(config, [], new Set(), new Set(), new Set());
   }, [importedMentors, importedMentees, ignoreLanguages, state]);
 
   async function onFiles(files: File[]) {
+    if (!files.length) return;
     setError("");
     const next = { ...sheets };
     const memories: { state: MatchState; fileName: string }[] = [];
@@ -272,12 +280,15 @@ export function App() {
     setSemesterChoice(undefined);
     // Only exports and nothing chosen yet: that is a main round.
     if (!memories.length && (next.mentor || next.mentee)) chooseMainIfOpen();
+    if (memories.length || next.mentor || next.mentee) {
+      setHome(false);
+      setStep(1);
+    }
   }
 
-  function onDemo() {
+  function onDemo(late: boolean) {
     // The demo is an export of the new form (one file for both roles).
     // In a late round: the same demo plus a few registrations from September.
-    const late = roundMode === "late";
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(makeFormSample({ late }), { cellDates: true }), "Export");
     const sheet = readSheet(`DEMO form export${late ? " (September)" : ""}.xlsx`, XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer);
@@ -285,8 +296,67 @@ export function App() {
     setSheets({ mentor: applySavedMapping(split.mentor!, "mentor"), mentee: applySavedMapping(split.mentee!, "mentee") });
     setSinceChoice(undefined);
     setSemesterChoice(undefined);
-    chooseMainIfOpen();
+    setError("");
+    if (!late) setRoundMode("main");
+    setAutoMain(false);
+    setHome(false);
+    setStep(1);
   }
+
+  // ---------------------------------------------------------------- choosing a task
+  function openTask(m: RoundMode) {
+    // The mode is part of the data: changing from or to a late round starts the matching again.
+    if (m !== roundMode && history.length > 0 && (m === "late" || roundMode === "late")) return setAskTask(m);
+    chooseTask(m);
+  }
+  function chooseTask(m: RoundMode) {
+    if (m !== roundMode) {
+      setRoundMode(m);
+      setAutoMain(false);
+      setSinceChoice(undefined);
+      setSemesterChoice(undefined);
+      setStep(1);
+    }
+    setAskTask(null);
+    setError("");
+    setHome(false);
+  }
+  const pickFiles = () => fileInput.current?.click();
+
+  // Files can be dropped anywhere in the window. Without this, the browser would open the file and close the app.
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+    const enter = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth++;
+      setDragging(true);
+    };
+    const leave = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (!depth) setDragging(false);
+    };
+    const over = (e: DragEvent) => hasFiles(e) && e.preventDefault();
+    const drop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setDragging(false);
+      if (home || step === 1) onFiles([...(e.dataTransfer?.files ?? [])]);
+      else say("To load other files, go back to “Files” first.");
+    };
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("dragover", over);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("drop", drop);
+    };
+  });
 
   function onMapping(role: Role, key: string, idx: number | null) {
     const sheet = sheets[role];
@@ -323,9 +393,19 @@ export function App() {
     const x = [...allMentors, ...allMentees].find((m) => m.id === id);
     return x ? `${x.firstName} ${x.lastName}`.trim() : id;
   };
+  /** Keeps the state before a change, so it can be undone. With a text, a short notice offers the undo. */
   function remember(text: string) {
-    setHistory([...history.slice(-19), { pairs, forbidden, withdrawnNow, reactivated }]);
-    setToast({ text, id: Date.now() });
+    setHistory([...history.slice(-19), { pairs, forbidden, withdrawnNow, reactivated, checked }]);
+    setToast(text ? { text, id: Date.now(), undo: true } : null);
+  }
+  const check = (...keys: string[]) => setChecked(new Set([...checked, ...keys]));
+  /** "This pair is fine": it stays when the rest is matched again, and is not listed as a problem any more. */
+  function onKeep(menteeId: string) {
+    const pair = pairs.find((p) => p.menteeId === menteeId);
+    if (!pair) return;
+    remember("");
+    check(pairKey(pair.mentorId, menteeId));
+    setPairs(pairs.map((p) => (p === pair ? { ...p, locked: true } : p)));
   }
   function onUndo() {
     const last = history[history.length - 1];
@@ -334,9 +414,21 @@ export function App() {
     setForbidden(last.forbidden);
     setWithdrawnNow(last.withdrawnNow);
     setReactivated(last.reactivated);
+    setChecked(last.checked);
     setHistory(history.slice(0, -1));
     setToast(null);
   }
+  // Ctrl/⌘ + Z in the matching step, but not while typing.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== "z" || !(e.ctrlKey || e.metaKey) || e.shiftKey) return;
+      if (home || step !== 2 || document.querySelector("dialog[open]") || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+      e.preventDefault();
+      onUndo();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 10000);
@@ -395,9 +487,10 @@ export function App() {
     const before = pairs.find((p) => p.menteeId === menteeId);
     remember(
       before
-        ? `${nameOf(menteeId)}: mentor changed from ${nameOf(before.mentorId)} to ${nameOf(mentorId)} (pinned).`
-        : `${nameOf(menteeId)} now has ${nameOf(mentorId)} as mentor (pinned).`,
+        ? `${nameOf(menteeId)} now has ${nameOf(mentorId)} instead of ${nameOf(before.mentorId)}.`
+        : `${nameOf(menteeId)} now has ${nameOf(mentorId)} as mentor.`,
     );
+    check(pairKey(mentorId, menteeId));
     const forb = new Set(forbidden);
     forb.delete(pairKey(mentorId, menteeId));
     setForbidden(forb);
@@ -416,17 +509,18 @@ export function App() {
     const old = c.oldMenteeId ? nameOf(c.oldMenteeId) : "";
     const text =
       c.kind === "swap"
-        ? `Swapped: ${neu} → ${mentor}, ${old} → ${from} (both pinned).`
+        ? `Swapped: ${neu} is now with ${mentor}, ${old} with ${from}.`
         : c.kind === "replace"
-          ? `${mentor}: mentee changed from ${old} to ${neu} (pinned). ${old} is now without a mentor.`
+          ? `${mentor} now has ${neu} instead of ${old}. ${old} is without a mentor.`
           : c.kind === "add"
-            ? `${mentor} now also mentors ${neu} (pinned).`
-            : `${neu} moved from ${from} to ${mentor} (pinned).` +
+            ? `${mentor} now also has ${neu}.`
+            : `${neu} moved from ${from} to ${mentor}.` +
               (old ? ` ${old} does not fit ${from} and is now without a mentor.` : ` ${from} has one mentee less.`);
     remember(text);
     const forb = new Set(forbidden);
     for (const f of c.forbid) forb.add(pairKey(f.mentorId, f.menteeId));
     for (const a of c.add) forb.delete(pairKey(a.mentorId, a.menteeId));
+    check(pairKey(mentorId, newMenteeId));
     setForbidden(forb);
     const order = new Map(mentors.map((m, i) => [m.id, i]));
     const next = applyMenteeChange(pairs, c, (m, e) => makePair(byId(mentors, m), byId(mentees, e), config, true));
@@ -482,19 +576,19 @@ export function App() {
 
   // Recipients for the broadcast: the loaded memory, or the current result of this session.
   const broadcast = useMemo(() => {
-    if (step !== 4 && step !== 5) return null;
+    if (home || (step !== 4 && step !== 5)) return null;
     if (broadcastOnly) {
       if (!memory) return null;
       const last = memory.state.rounds[memory.state.rounds.length - 1];
       return {
         recipients: recipientsFromState(memory.state),
-        source: `${memory.fileName} (${roundLabel(last.index)} of ${fmtDateTime(last.date)})`,
+        source: `${memory.fileName}, ${roundLabel(last.index)} of ${fmtDateTime(last.date)}`,
       };
     }
     if (!ready) return null;
     const next = nextState(state, ctx, allMentors, allMentees, pairs, plan, since, new Date(), semester);
-    return { recipients: recipientsFromState(next), source: `current result of this session (${roundLabel(ctx.roundIndex)}, not saved yet)` };
-  }, [step, broadcastOnly, memory, ready, state, ctx, allMentors, allMentees, pairs, plan, since, semester]);
+    return { recipients: recipientsFromState(next), source: `this round (${roundLabel(ctx.roundIndex)})` };
+  }, [home, step, broadcastOnly, memory, ready, state, ctx, allMentors, allMentees, pairs, plan, since, semester]);
   // The semester belongs to the main round: its date from the memory, or today for a new main round.
   // Best from the mentees' arrival dates; else from the date of the main round.
   // With a semester field, the form says it; the mail text starts lowercase ("winter semester 2026/27").
@@ -506,105 +600,119 @@ export function App() {
       suggestSemester((broadcastOnly ? memory?.state : state)?.rounds[0]?.date ?? new Date())
     );
   }, [broadcastOnly, importedMentees, memory, state, semester]);
-  // Only the steps of the chosen task. A broadcast mail can follow a round, so it stays there as a last, optional step.
+  // Only the steps of the chosen task. A broadcast mail can follow a round; its step appears only while it is open.
   const steps: [Step, string][] =
     roundMode === "broadcast"
-      ? [[1, "Load"], [4, "Broadcast mail"]]
+      ? [[1, "Files"], [4, "Broadcast"]]
       : roundMode === "certificates"
-        ? [[1, "Load"], [5, "Certificates"]]
-        : [[1, "Load"], [2, "Check matching"], [3, "Mails & result"], [4, "Broadcast mail"]];
-  const roundTag = roundMode === "broadcast" ? "Broadcast" : roundMode === "certificates" ? "Certificates" : roundReady ? roundLabel(ctx.roundIndex) : "";
+        ? [[1, "Files"], [5, "Certificates"]]
+        : [[1, "Files"], [2, "Matching"], [3, "Mails"], ...(step === 4 ? ([[4, "Broadcast"]] as [Step, string][]) : [])];
+  const roundTag = broadcastOnly || !roundReady ? taskOf(roundMode).name : roundLabel(ctx.roundIndex);
   const enabled = (n: Step) => n === 1 || (n >= 4 ? broadcastReady : !broadcastOnly && ready);
+  const savedNow = !!saved && saved.sig === resultSig;
+  /** The next step is always at the same place: at the right of the bar at the top. */
+  const next: { label: string; go: () => void; off?: string } | null =
+    step === 1
+      ? {
+          label: roundMode === "broadcast" ? "Continue to broadcast" : roundMode === "certificates" ? "Continue to certificates" : "Continue to matching",
+          go: () => setStep(roundMode === "certificates" ? 5 : broadcastOnly ? 4 : 2),
+          off: (broadcastOnly ? broadcastReady : ready) ? undefined : "Load the files first",
+        }
+      : step === 2
+        ? { label: "Continue to mails", go: () => setStep(3) }
+        : step === 3
+          ? {
+              label: "Finish",
+              go: () => {
+                if (savedNow) return setHome(true);
+                document.querySelector(".save")?.scrollIntoView({ block: "center", behavior: "smooth" });
+                say("Save the result Excel first. You need it for the next round.");
+              },
+            }
+          : null;
 
   return (
     <div class="app">
-      <header>
-        <div class="masthead">
-          <div class="brand">
-            <span class="logo" aria-hidden="true"><i /><i /></span>
-            <div>
-              <h1>MentorMatch</h1>
-              <div class="tagline">
-                <span>Matching for MINGA, Buddy and MIX</span>
-                {roundTag && <span class="round-tag">{roundTag}</span>}
-                {testTo && <span class="round-tag test">Test mode</span>}
-              </div>
-            </div>
-          </div>
-          <button
-            class="guide-btn"
-            onClick={() => {
-              setShowGuide(true);
-              closeWelcome();
-            }}
-          >
-            Guide
+      <input
+        ref={fileInput} class="sr" type="file" multiple tabIndex={-1} aria-hidden="true" accept=".xlsx,.xls,.csv,.html,.htm"
+        onChange={(e) => {
+          const el = e.target as HTMLInputElement;
+          onFiles([...(el.files ?? [])]);
+          el.value = "";
+        }}
+      />
+      <input
+        ref={settingsInput} class="sr settings-file" type="file" tabIndex={-1} aria-hidden="true" accept=".json,application/json"
+        onChange={(e) => {
+          const el = e.target as HTMLInputElement;
+          importSettings(el.files?.[0]);
+          el.value = "";
+        }}
+      />
+      <header class="toolbar">
+        <div class="bar">
+          <button class="brand" onClick={() => setHome(true)} title={home ? undefined : "Back to all tasks"} disabled={home}>
+            {!home && <Icon name="back" size={16} />}
+            <span class="logo"><Icon name="pair" size={24} /></span>
+            <span>MentorMatch</span>
           </button>
+          {!home && <span class="round-tag">{roundTag}</span>}
+          {testTo && <span class="round-tag test">Test mode</span>}
+          {!home && (
+            <nav class="steps" aria-label="Steps">
+              {steps.map(([n, label], i) => {
+                const done = step > n && n < 4 && enabled(n);
+                return (
+                  <button class={cls(step === n && "active", done && "done")} aria-current={step === n ? "step" : undefined} disabled={!enabled(n)} onClick={() => setStep(n)}>
+                    <span class="num">{done ? <Icon name="check" size={12} title="Done" /> : i + 1}</span>
+                    {label}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
+          <div class="bar-end">
+            <button class="plain" onClick={() => setShowGuide(true)}>Guide</button>
+            <Menu label="Settings">
+              <button onClick={exportSettings} title="Rules, texts, signature and logo, for another computer or a colleague">Save settings to a file</button>
+              <button onClick={() => settingsInput.current?.click()}>Load settings from a file…</button>
+            </Menu>
+            {!home && next && <button class="primary" disabled={!!next.off} title={next.off} onClick={next.go}>{next.label}</button>}
+          </div>
         </div>
-        <nav class="steps">
-          {steps.map(([n, label], i) => (
-            <button
-              class={cls(step === n && "active", !enabled(n) && "disabled", step > n && n < 3 && enabled(n) && "done", n === 4 && !broadcastOnly && "optional")}
-              disabled={!enabled(n)}
-              onClick={() => setStep(n)}
-              title={n === 4 && !broadcastOnly ? "Optional: e.g. an invitation to a get-together" : undefined}
-            >
-              <span class="num">{step > n && n < 3 && enabled(n) ? "✓" : i + 1}</span>
-              {label}
-            </button>
-          ))}
-        </nav>
       </header>
       <main>
-        {notice && (
-          <div class="alert soft notice">
-            {notice} <button class="link small" onClick={() => setNotice("")}>OK</button>
-          </div>
+        {home && (
+          <>
+            {error && <div class="page narrow"><Note tone="warn">{error}</Note></div>}
+            <StartScreen
+              current={sheets.mentor || sheets.mentee || memory ? roundMode : null}
+              onChoose={openTask}
+              onResume={() => setHome(false)}
+              onDemo={() => onDemo(false)}
+              onGuide={() => setShowGuide(true)}
+              onPickFiles={pickFiles}
+            />
+          </>
         )}
-        {step === 1 && welcome && !roundMode && (
-          <div class="card welcome">
-            <div>
-              <b>Welcome to MentorMatch.</b> It matches mentors and mentees from the BayernCollab exports and writes the mails
-              for you. New here? Read the short guide (2 minutes), or try everything with invented demo data first.
-            </div>
-            <div class="inline">
-              <button
-                class="primary"
-                onClick={() => {
-                  setShowGuide(true);
-                  closeWelcome();
-                }}
-              >
-                Open the guide
-              </button>
-              <button class="link" onClick={closeWelcome}>Hide</button>
-            </div>
-          </div>
-        )}
-        {step === 1 && (
+        {!home && step === 1 && roundMode && (
           <ImportStep
             sheets={sheets}
             imports={imports}
             roundMode={roundMode}
             autoMain={autoMain && roundMode === "main"}
-            onRoundMode={(m) => {
-              setRoundMode(m);
-              setAutoMain(false);
-              setSinceChoice(undefined);
-              setSemesterChoice(undefined);
-            }}
+            onRoundMode={openTask}
             memory={memory}
             onClearMemory={() => setMemory(null)}
             emailChanges={emailChanges}
             onMergeEmail={(c) => memory && setMemory({ ...memory, state: renameInState(memory.state, c) })}
             bothRoles={bothRoles}
             ctx={ctx}
-            ready={broadcastOnly ? broadcastReady : ready}
             since={since}
             autoSince={mainSince ?? autoSince}
             sinceFromMain={!!mainSince}
-            onFiles={onFiles}
-            onDemo={onDemo}
+            onPickFiles={pickFiles}
+            onDemo={() => onDemo(roundMode === "late")}
             onRemove={(r) => setSheets({ ...sheets, [r]: undefined })}
             onSwapRoles={onSwapRoles}
             onMapping={onMapping}
@@ -615,11 +723,10 @@ export function App() {
             onSemester={setSemesterChoice}
             fieldValues={fieldValues}
             onFieldValue={(key, f) => setFieldValues({ ...fieldValues, [key]: f })}
-            onNext={() => setStep(roundMode === "certificates" ? 5 : broadcastOnly ? 4 : 2)}
             error={error}
           />
         )}
-        {step === 2 && ready && !broadcastOnly && (
+        {!home && step === 2 && ready && !broadcastOnly && (
           <MatchStep
             mentors={mentors}
             mentees={mentees}
@@ -640,15 +747,24 @@ export function App() {
             onSetMentee={onSetMentee}
             onUnassign={onUnassign}
             onToggleLock={(id) => setPairs(pairs.map((p) => (p.menteeId === id ? { ...p, locked: !p.locked } : p)))}
-            onReoptimize={() => rerun(config)}
+            onReoptimize={() => {
+              remember("Matched again. Pinned pairs stayed.");
+              rerun(config);
+            }}
             onReset={() => {
+              remember("All your changes to pairs are removed.");
               setForbidden(new Set());
+              setChecked(new Set());
               rerun(config, [], new Set());
             }}
-            onNext={() => setStep(3)}
+            checked={checked}
+            onKeep={onKeep}
+            onAllChecked={() => say("All pairs are checked.")}
+            canUndo={history.length > 0}
+            onUndo={onUndo}
           />
         )}
-        {step === 3 && ready && !broadcastOnly && (
+        {!home && step === 3 && ready && !broadcastOnly && (
           <ExportStep
             mentors={allMentors}
             mentees={allMentees}
@@ -689,25 +805,22 @@ export function App() {
           />
         )}
       </main>
-      {showGuide && <Guide onClose={() => setShowGuide(false)} />}
-      {toast && step === 2 && (
-        <div class="toast" key={toast.id}>
+      {showGuide && <Guide topic={home || !roundMode ? "main" : step === 3 ? "send" : roundMode} onClose={() => setShowGuide(false)} />}
+      {askTask && (
+        <Confirm title={`Change to “${taskOf(askTask).name}”?`} action="Change the task" onYes={() => chooseTask(askTask)} onNo={() => setAskTask(null)}>
+          <p>The matching starts again, and your changes in this round are lost.</p>
+        </Confirm>
+      )}
+      {dragging && (
+        <div class="drop-overlay"><div><Icon name="download" size={34} /><strong>Drop to load</strong></div></div>
+      )}
+      {toast && (
+        <div class="toast" role="status" key={toast.id}>
           <span>{toast.text}</span>
-          {history.length > 0 && <button onClick={onUndo}>Undo</button>}
-          <button class="icon" title="Close" onClick={() => setToast(null)}>✕</button>
+          {toast.undo && step === 2 && !home && history.length > 0 && <button onClick={onUndo}>Undo</button>}
+          <button class="icon-btn" title="Close" aria-label="Close" onClick={() => setToast(null)}><Icon name="close" size={16} /></button>
         </div>
       )}
-      <footer class="muted small">
-        All data stays in this browser. Settings (templates, rules, certificate texts, signature, logo):{" "}
-        <button class="link small" onClick={exportSettings} title="Templates, rules, certificate texts, signature and logo – e.g. for another computer or a colleague">
-          save to a file
-        </button>{" "}
-        or{" "}
-        <label class="link small file-link">
-          load from a file
-          <input type="file" accept=".json,application/json" onChange={(e) => importSettings((e.target as HTMLInputElement).files?.[0])} />
-        </label>
-      </footer>
     </div>
   );
 }

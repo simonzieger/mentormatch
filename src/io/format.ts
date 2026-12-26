@@ -48,6 +48,24 @@ export const isMinor = (r: Reason) => r.code === "lateAvailability" && Number(r.
 /** Chip colour of a reason: good, minor (grey) or a warning. */
 export const chipClass = (r: Reason) => (isMinor(r) ? "minor" : isWarning(r) ? "bad" : "good");
 
+/** What two people share, short, for the list of pairs: "Climbing, Spanish". */
+export function inCommon(reasons: Reason[]): string {
+  const out: string[] = [];
+  for (const r of reasons) {
+    if (isWarning(r)) continue;
+    if (r.code === "hobby") out.push(isOpaqueId(r.detail) ? "a hobby" : shortHobby(r.detail ?? ""));
+    else if (r.code === "language") out.push(isOpaqueId(r.detail) ? "a language" : r.detail ?? "");
+    else if (r.code === "germanWishMet") out.push("speaks German");
+    else if (r.code === "preferredCountry") out.push("preferred country");
+    else if (r.code === "sameProgram") out.push("study program");
+    else if (r.code === "hobbyArea") out.push(`likes ${AREA_NAME[r.detail ?? ""] ?? r.detail}`);
+  }
+  // "same level" says little, so it stands only if there is nothing else.
+  if (!out.length && reasons.some((r) => r.code === "sameLevel")) out.push("study level");
+  const text = [...new Set(out)].join(", ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export const unmatchedText = (u: UnmatchedMentee["reason"]) =>
   u === "noCompatibleMentor" ? "No mentor in a fitting field" : "All fitting mentors are full";
 export const unmatchedMentorText = (u: UnmatchedMentor["reason"]) =>
