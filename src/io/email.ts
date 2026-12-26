@@ -142,12 +142,12 @@ Best regards,
 {{signature}}`,
     },
     certificate: {
-      subject: "{{program}}: your mentor certificate",
+      subject: "{{program}}: thank you and your certificate",
       body: `Dear {{firstName}},
 
-thank you very much for your commitment as a mentor in the {{program}} in the {{semester}}.
+thank you for being a mentor in the {{program}} in the {{semester}}! Mentors like you make it much easier for international students to settle in at TUM and in Munich.
 
-Please find attached your certificate of participation.
+Your certificate is attached to this mail.
 
 Best regards,
 {{signature}}`,

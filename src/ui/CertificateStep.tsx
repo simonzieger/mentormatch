@@ -11,6 +11,7 @@ import {
   DEFAULT_CERTIFICATE_SETTINGS,
   certificateDraft,
   certificateInput,
+  certificateFileName,
   certificatePdf,
   hasMentee,
   type CertificateSettings,
@@ -20,7 +21,8 @@ import { FIELD_NAME, fmtDate } from "../io/format";
 import { outlookPackage } from "../io/outlook";
 import { readSignKey, type SignKey, type SignKeyInfo } from "../io/sign";
 import { FileButton, Group, Note, PageHead, Row, Segmented, Sheet, Switch } from "./kit";
-import { DownloadButton, FieldText, OutlookSteps, SemesterRow, TemplateEditor, TestModeRow, isWindows } from "./send";
+import { Icon } from "./icons";
+import { DownloadButton, FieldText, MailList, MailView, OutlookSteps, SemesterRow, TemplateEditor, TestModeRow, isWindows } from "./send";
 import { cls, download, nowTime, today } from "./util";
 
 export type StoredImage = { dataUrl: string; remember: boolean };
@@ -43,7 +45,9 @@ interface Props {
   testTo: string;
   onTestTo: (a: string) => void;
 }
-type Way = "outlook" | "eml" | "pdf";
+type Way = "outlook" | "single" | "eml" | "pdf";
+/** Who is ticked at once. Every tick can be changed afterwards. */
+type Who = "matched" | "all" | "none";
 
 const dataUrlBytes = (url: string) => Uint8Array.from(atob(url.split(",")[1] ?? ""), (c) => c.charCodeAt(0));
 const val = (e: Event) => (e.target as HTMLInputElement).value;
@@ -52,17 +56,24 @@ export function CertificateStep(p: Props) {
   const mentors = useMemo(() => p.recipients.filter((r) => r.role === "mentor" && r.status !== "withdrawn"), [p.recipients]);
   // Default: every mentor who has a mentee now. Others can be ticked by hand.
   const [chosen, setChosen] = useState<Set<string>>(() => new Set(mentors.filter(hasMentee).map((r) => r.email)));
-  const [showAll, setShowAll] = useState(false);
+  const [query, setQuery] = useState("");
+  const [face, setFace] = useState<"cert" | "mail">("cert");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [editing, setEditing] = useState(false);
-  const [way, setWay] = useState<Way>(isWindows() ? "outlook" : "pdf");
+  const [editing, setEditing] = useState<"cert" | "mail" | null>(null);
+  const [way, setWay] = useState<Way>(isWindows() ? "outlook" : "single");
   const [previewOf, setPreviewOf] = useState("");
   const [previewUrl, setPreviewUrl] = useState("");
 
-  const without = mentors.filter((r) => !hasMentee(r)).length;
-  const shown = showAll ? mentors : mentors.filter((r) => hasMentee(r) || chosen.has(r.email));
+  const matched = mentors.filter(hasMentee);
+  // Mentors without a mentee stand at the end of the list.
+  const q = query.trim().toLowerCase();
+  const shown = [...matched, ...mentors.filter((r) => !hasMentee(r))].filter((r) => `${r.firstName} ${r.lastName} ${r.email}`.toLowerCase().includes(q));
+  const pick = (w: Who) => setChosen(new Set((w === "none" ? [] : w === "all" ? mentors : matched).map((r) => r.email)));
   const selected = mentors.filter((r) => chosen.has(r.email));
+  const noMentee = selected.filter((r) => !hasMentee(r)).length;
+  // Which of the three quick choices fits the ticks; none of them after ticking by hand.
+  const who: Who | "" = !selected.length ? "none" : selected.length === mentors.length ? "all" : selected.length === matched.length && !noMentee ? "matched" : "";
   const s = p.settings;
   const set = (patch: Partial<CertificateSettings>) => p.onSettings({ ...s, ...patch });
   const toggle = (email: string) => {
@@ -132,6 +143,17 @@ export function CertificateStep(p: Props) {
     reader.readAsDataURL(f);
   }
 
+  // The mails without their PDFs: to read them, and to send them one by one.
+  const mailFor = (list: Recipient[]) => toTestAddress(list.map((r) => certificateDraft(r, p.mail, new Uint8Array())), p.testTo);
+  const singles = way === "single" ? mailFor(selected) : [];
+  async function savePdf(r: Recipient) {
+    try {
+      download(certificateFileName(r.firstName, r.lastName), await pdfFor(r), "application/pdf");
+    } catch (e) {
+      setError(`The certificate could not be created: ${(e as Error).message}`);
+    }
+  }
+
   const test = p.testTo ? "TEST_" : "";
   return (
     <div class="page wide">
@@ -141,16 +163,26 @@ export function CertificateStep(p: Props) {
           <Group
             title="Who gets one?" step={1} done={selected.length > 0}
             end={<span class="recipients"><b>{selected.length}</b> {selected.length === 1 ? "mentor" : "mentors"}</span>}
-            foot="Ticked: every mentor who has a mentee now. Tick others by hand, for example a mentor whose mentee left."
+            foot="Every mentor gets a separate mail with a short thank-you and the certificate as a PDF."
           >
             <div class="row tools">
-              <label class="check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll((e.target as HTMLInputElement).checked)} /> Show {without} without a mentee</label>
-              <span class="grow" />
-              <button class="link" onClick={() => setChosen(new Set(shown.map((r) => r.email)))}>Tick all</button>
-              <button class="link" onClick={() => setChosen(new Set())}>Untick all</button>
+              <Segmented<Who | "">
+                label="Who gets a certificate"
+                value={who}
+                onChange={(w) => w && pick(w)}
+                options={[
+                  { value: "matched", label: "With a mentee", count: matched.length },
+                  { value: "all", label: "All mentors", count: mentors.length },
+                  { value: "none", label: "Single ones" },
+                ]}
+              />
+              <label class="search">
+                <Icon name="search" size={16} />
+                <input type="search" placeholder="Name" aria-label="Search a mentor" value={query} onInput={(e) => setQuery(val(e))} />
+              </label>
             </div>
             <ul class="mails cert-list">
-              {!shown.length && <li class="muted">No mentors in this file.</li>}
+              {!shown.length && <li class="muted">{q ? "Nobody has this name." : "No mentors in this file."}</li>}
               {shown.map((r) => (
                 <li class={cls(!chosen.has(r.email) && "off", sample?.email === r.email && "selected")}>
                   <label class="tick"><input type="checkbox" aria-label={`${r.firstName} ${r.lastName}`} checked={chosen.has(r.email)} onChange={() => toggle(r.email)} /></label>
@@ -161,6 +193,14 @@ export function CertificateStep(p: Props) {
                 </li>
               ))}
             </ul>
+            {noMentee > 0 && (
+              <div class="row column">
+                <Note tone="warn">
+                  {noMentee === 1 ? "One ticked mentor has" : `${noMentee} ticked mentors have`} no mentee now. The certificate still says that the person supported an
+                  international student. That is right if the mentee left later. Otherwise untick {noMentee === 1 ? "this mentor" : "these mentors"}.
+                </Note>
+              </div>
+            )}
           </Group>
 
           <Group title="Who signs?" step={2} done={!missing.length} foot="Everything here stays in this browser for the next semester.">
@@ -202,14 +242,22 @@ export function CertificateStep(p: Props) {
                 onChange={setWay}
                 options={[
                   { value: "outlook", label: "Outlook on Windows" },
+                  { value: "single", label: "One by one" },
                   { value: "eml", label: "Draft files" },
                   { value: "pdf", label: "Only the PDFs" },
                 ]}
               />
               {way === "outlook" && <OutlookSteps attachments />}
+              {way === "single" && (
+                <p class="muted">
+                  Works on every computer. <b>Open</b> starts your mail program with the finished mail and saves the PDF in your downloads folder. Drag the PDF into the
+                  mail, then send it.
+                </p>
+              )}
               {way === "eml" && <p class="muted">Each mail with its PDF as a file (.eml). Classic Outlook opens it as a draft that is not sent yet.</p>}
               {way === "pdf" && <p class="muted">All certificates in one ZIP file, to print them or to attach them by hand. Works on every computer.</p>}
               {missing.length > 0 && <Note>Still missing: {missing.join(" and ")}, in step 2.</Note>}
+              {way === "single" && !missing.length && selected.length > 0 && <MailList drafts={singles} onOpen={(d) => savePdf(selected[singles.indexOf(d)])} />}
               {way === "outlook" && (
                 <DownloadButton primary disabled={blocked} onClick={() => build((d) => download(`MentorMatch-Outlook_${test}Certificates_${stamp()}.zip`, outlookPackage(d, `${p.testTo ? "TEST " : ""}MentorMatch Certificates ${today()} ${nowTime()}`), "application/zip"))}>
                   {busy || `Outlook package (${selected.length} mails with PDF)`}
@@ -241,14 +289,22 @@ export function CertificateStep(p: Props) {
 
         <aside class="cert-preview">
           <div class="preview-head">
-            <h2>{sample ? `Certificate for ${sample.firstName} ${sample.lastName}` : "Preview"}</h2>
+            <h2>{sample ? `${sample.firstName} ${sample.lastName}` : "Preview"}</h2>
             <span class="grow" />
-            <button onClick={() => setEditing(true)}>Edit text…</button>
+            <Segmented<"cert" | "mail"> label="Preview" value={face} onChange={setFace} options={[{ value: "cert", label: "Certificate" }, { value: "mail", label: "Mail" }]} />
+            <button onClick={() => setEditing(face)}>Edit text…</button>
           </div>
-          {previewUrl ? <iframe class="pdf-preview" src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`} title="Preview of the certificate" /> : <div class="pdf-preview" />}
+          {face === "mail" ? (
+            sample && (
+              <>
+                <MailView d={mailFor([sample])[0]} />
+                <p class="muted with-icon"><Icon name="doc" size={16} /> {certificateFileName(sample.firstName, sample.lastName)}</p>
+              </>
+            )
+          ) : previewUrl ? <iframe class="pdf-preview" src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`} title="Preview of the certificate" /> : <div class="pdf-preview" />}
         </aside>
       </div>
-      {editing && <TextSheet {...p} onClose={() => setEditing(false)} />}
+      {editing && <TextSheet {...p} first={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }
@@ -301,8 +357,8 @@ function DigitalSignature(p: Pick<Props, "signKey" | "onSignKey">) {
   );
 }
 
-function TextSheet(p: Props & { onClose: () => void }) {
-  const [tab, setTab] = useState<"cert" | "mail">("cert");
+function TextSheet(p: Props & { first: "cert" | "mail"; onClose: () => void }) {
+  const [tab, setTab] = useState<"cert" | "mail">(p.first);
   const s = p.settings;
   const set = (patch: Partial<CertificateSettings>) => p.onSettings({ ...s, ...patch });
   const [before] = useState({ settings: p.settings, mail: p.mail });

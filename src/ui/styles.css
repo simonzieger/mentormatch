@@ -419,6 +419,9 @@ blockquote .icon { color: var(--text-2); margin-top: 1px; }
 .cert-list li.off .name { color: var(--text-2); font-weight: 500; }
 .cert-list li.selected { background: var(--accent-soft); }
 .row.tools { min-height: 42px; gap: 14px; padding: 6px 16px; font-size: 13px; }
+.row.tools { flex-wrap: wrap; }
+.row.tools .segmented { flex: none; }
+.row.tools .search { flex: 1 1 130px; }
 .cert-preview { position: sticky; top: calc(var(--bar) + 14px); display: flex; flex-direction: column; gap: 8px; }
 .pdf-preview { width: 100%; height: calc(100vh - var(--bar) - 80px); min-height: 420px; border: 0; border-radius: var(--radius); background: var(--fill); box-shadow: 0 0 0 var(--hair) var(--line); }
 

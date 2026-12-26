@@ -84,8 +84,11 @@ export function MailView({ d }: { d: Draft }) {
   );
 }
 
-/** Every mail with its text; "Open" hands it to the mail program, "Copy" puts it on the clipboard. */
-export function MailList({ drafts, onAllDone }: { drafts: Draft[]; onAllDone?: () => void }) {
+/**
+ * Every mail with its text; "Open" hands it to the mail program, "Copy" puts it on the clipboard.
+ * `onOpen` also runs on "Open", for example to save a file that belongs to the mail.
+ */
+export function MailList({ drafts, onAllDone, onOpen }: { drafts: Draft[]; onAllDone?: () => void; onOpen?: (d: Draft) => void }) {
   const [done, setDone] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState<string | null>(null);
   const [copied, setCopied] = useState("");
@@ -102,15 +105,15 @@ export function MailList({ drafts, onAllDone }: { drafts: Draft[]; onAllDone?: (
   return (
     <div class="mail-list">
       <div class="mail-tools">
-        <span class="muted">{count > 0 ? `${count} of ${drafts.length} opened` : `${drafts.length} mails. Click a mail to read it.`}</span>
+        <span class="muted">{count > 0 ? `${count} of ${drafts.length} opened` : `${drafts.length} ${drafts.length === 1 ? "mail" : "mails"}. Click a mail to read it.`}</span>
         <span class="grow" />
-        <label title="Character between two addresses in one mail">
+        {drafts.some((d) => d.to.length > 1 || d.cc.length > 1) && <label title="Character between two addresses in one mail">
           For{" "}
           <select value={sep} onChange={(e) => setSep((e.target as HTMLSelectElement).value)}>
             <option value=";">Outlook on Windows</option>
             <option value=",">Mac, new Outlook, others</option>
           </select>
-        </label>
+        </label>}
       </div>
       {count > 0 && <div class="progress"><span style={{ width: `${(count / drafts.length) * 100}%` }} /></div>}
       {noMailApp && <NoMailAppHint onClose={() => setNoMailApp(false)} />}
@@ -130,6 +133,7 @@ export function MailList({ drafts, onAllDone }: { drafts: Draft[]; onAllDone?: (
                 href={url}
                 onClick={() => {
                   mark(d.id, true);
+                  onOpen?.(d);
                   watchMailtoOpened(() => setNoMailApp(true));
                 }}
               >

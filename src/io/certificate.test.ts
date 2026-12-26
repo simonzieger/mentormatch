@@ -64,7 +64,7 @@ describe("certificate", () => {
     const pdf = await certificatePdf(input, S);
     const d = certificateDraft(r, DEFAULT_MAIL_SETTINGS, pdf);
     expect(d.attachments?.[0].name).toBe("Mentor certificate - Zeynep Yılmaz.pdf");
-    expect(d.subject).toContain("mentor certificate");
+    expect(d.subject).toContain("thank you and your certificate");
     const eml = toEml(d);
     expect(eml).toContain("Content-Type: multipart/mixed");
     expect(eml).toContain("Content-Type: application/pdf");
